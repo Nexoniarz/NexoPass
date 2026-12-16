@@ -14,8 +14,7 @@ android {
         targetSdk = 35
         val v = rootProject.extra["appVersion"] as String
         versionName = v
-        // 1.3.0 -> 10300
-        versionCode = v.split(".").map { it.toInt() }.let { it[0] * 10000 + it[1] * 100 + it[2] }
+        versionCode = rootProject.extra["androidVersionCode"] as Int
     }
 
     sourceSets["main"].apply {

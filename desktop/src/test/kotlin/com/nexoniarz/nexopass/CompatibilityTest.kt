@@ -69,4 +69,61 @@ class CompatibilityTest {
         assertEquals("hello", Export.decrypt(pass, Export.encrypt(pass, "hello".toByteArray()))?.decodeToString())
         dir.deleteRecursively()
     }
+
+    @Test
+    fun failedRotationDoesNotLeakIntoNextSave() {
+        val dir = java.nio.file.Files.createTempDirectory("vault-test").toFile()
+        try {
+            val file = dir.resolve("vault")
+            val vault = Vault(file, ByteArray(32), com.nexoniarz.nexopass.core.AesVaultCodec)
+            assertEquals(false, vault.load())
+            val original = vault.add("example", "", 1, "words")
+            val blocker = dir.resolve("vault.bak")
+            blocker.mkdirs()
+            blocker.resolve("occupied").createNewFile()
+            kotlin.test.assertFailsWith<java.io.IOException> { vault.rotate(original) }
+            blocker.deleteRecursively()
+            vault.add("second", "", 1, "words")
+            assertEquals(true, vault.load())
+            assertEquals(listOf(original), vault.history("example", ""))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun vaultFileUpdates() {
+        for (name in listOf("vault.bin", "vault.gpg")) {
+            val root = kotlin.io.path.createTempDirectory("NexoPass test ")
+            try {
+                VaultFilesChecks.run(root, name)
+            } finally {
+                root.toFile().deleteRecursively()
+            }
+        }
+    }
+
+    @Test fun windowsWordList() {
+        val lf = javaClass.getResourceAsStream("/eff_large_wordlist.txt")!!.bufferedReader().use { it.readText() }
+            .replace("\r\n", "\n")
+        assertEquals(words, NexoPass.loadWords(lf.replace("\n", "\r\n").toByteArray()))
+        kotlin.test.assertFailsWith<IllegalArgumentException> { NexoPass.loadWords((lf + "x").toByteArray()) }
+    }
+
+    @Test fun conflictingFormatsCannotSilentlyReplacePasswords() {
+        val r = Rec("example", "work", 1, "words", "2026-12-01")
+        assertEquals(listOf(r), Vault.merge(listOf(r), listOf(r)))
+        kotlin.test.assertFailsWith<Vault.FormatConflict> {
+            Vault.merge(listOf(r), listOf(r.copy(mode = "chars20")))
+        }
+    }
+
+    @Test fun boundaryLengths() {
+        for (n in listOf(12, 64)) {
+            val result = NexoPass.password(master, words, "example", "", 1, "chars$n")
+            assertEquals(n, result.length)
+            kotlin.test.assertTrue(result.any { it.isUpperCase() } && result.any { it.isLowerCase() } &&
+                result.any { it.isDigit() } && result.any { !it.isLetterOrDigit() })
+        }
+        assertEquals(15, NexoPass.password(master, words, "example", "", 1, "words15").split("-").size)
+    }
 }

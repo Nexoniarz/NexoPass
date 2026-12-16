@@ -24,6 +24,7 @@ import com.nexoniarz.nexopass.app.AppState
 import com.nexoniarz.nexopass.app.LocalPlatform
 import com.nexoniarz.nexopass.app.Platform
 import com.nexoniarz.nexopass.app.Prefs
+import com.nexoniarz.nexopass.core.VaultFiles
 import com.nexoniarz.nexopass.core.NexoPass
 import com.nexoniarz.nexopass.core.PgpVaultCodec
 import com.nexoniarz.nexopass.ui.App
@@ -87,7 +88,7 @@ class DesktopPlatform : Platform {
     override val lock = ScriptLock(prefs)
     override val codec = PgpVaultCodec
     override val accountsDir: File = Paths.accounts
-    override val migrated = migrate()
+    override val migration = VaultFiles.migrate(File(Paths.data, codec.fileName), accountsDir)
     override val minAutoLockMinutes = 1
     override val animationsEnabled = true
     override val aboutText =
@@ -103,16 +104,11 @@ class DesktopPlatform : Platform {
         return true
     }
 
-    /** Older nexopass kept one vault in the data folder; it becomes the account "main" (like the script does). */
-    private fun migrate(): Boolean {
-        val old = File(Paths.data, "vault.gpg")
-        if (!old.exists() || File(Paths.accounts, "main").exists()) return false
-        File(Paths.accounts, "main").mkdirs()
-        old.renameTo(File(Paths.accounts, "main/vault.gpg"))
-        File(Paths.data, "vault.gpg.bak").takeIf { it.exists() }?.renameTo(File(Paths.accounts, "main/vault.gpg.bak"))
-        File(Paths.data, "quick.gpg").delete()
-        File(Paths.data, "quick.meta").delete()
-        return true
+    init {
+        if (migration == VaultFiles.Migration.MOVED) {
+            File(Paths.data, "quick.gpg").delete()
+            File(Paths.data, "quick.meta").delete()
+        }
     }
 
     override fun resource(name: String): ByteArray =

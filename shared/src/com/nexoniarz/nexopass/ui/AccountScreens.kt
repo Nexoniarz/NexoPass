@@ -75,7 +75,9 @@ fun MasterUnlockForm(busy: Boolean, button: String, onSubmit: (String) -> Unit) 
 
 /** Name + master twice; for a new account. */
 @Composable
-fun CreateAccountForm(app: AppState, busy: Boolean, defaultName: String, onCreate: (String, String) -> Unit) {
+fun CreateAccountForm(app: AppState, defaultName: String, onDone: () -> Unit = {}) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf(defaultName) }
     val master = remember { MasterState() }
     val repeat = remember { MasterState() }
@@ -95,7 +97,20 @@ fun CreateAccountForm(app: AppState, busy: Boolean, defaultName: String, onCreat
             m != repeat.value() -> "Masters don't match."
             else -> null
         }
-        if (problem == null && !busy) onCreate(norm, m)
+        if (problem != null || busy) return
+        busy = true
+        scope.launch {
+            try {
+                withContext(Dispatchers.Default) { app.createAccount(norm, m.toByteArray()) }
+                onDone()
+            } catch (e: java.nio.file.FileAlreadyExistsException) {
+                problem = "There is already an account called '$norm'."
+            } catch (e: java.io.IOException) {
+                problem = "Could not finish saving the account. Check storage and reopen NexoPass."
+            } finally {
+                busy = false
+            }
+        }
     }
 
     OutlinedTextField(
@@ -273,8 +288,6 @@ fun AccountMasterScreen(app: AppState, name: String, onAddAccount: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewAccountScreen(app: AppState, onBack: () -> Unit, onDone: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -287,14 +300,7 @@ fun NewAccountScreen(app: AppState, onBack: () -> Unit, onDone: () -> Unit) {
     ) { pad ->
         Column(Modifier.padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
             GlassCard {
-                CreateAccountForm(app, busy, defaultName = "") { name, m ->
-                    busy = true
-                    scope.launch {
-                        withContext(Dispatchers.Default) { app.createAccount(name, m.toByteArray()) }
-                        busy = false
-                        onDone()
-                    }
-                }
+                CreateAccountForm(app, defaultName = "", onDone = onDone)
             }
         }
     }

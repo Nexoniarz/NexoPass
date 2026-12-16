@@ -171,6 +171,7 @@ private fun AccountSwitcher(app: AppState, session: Session, sites: Int, onNewAc
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddScreen(session: Session, onBack: () -> Unit, onOpen: (Rec) -> Unit) {
+    var saveFailed by remember { mutableStateOf(false) }
     var site by remember { mutableStateOf("") }
     var user by remember { mutableStateOf("") }
     var version by remember { mutableStateOf("1") }
@@ -254,10 +255,17 @@ fun AddScreen(session: Session, onBack: () -> Unit, onOpen: (Rec) -> Unit) {
             }
 
             Spacer(Modifier.height(16.dp))
+            if (saveFailed) Text("Could not save this site. Check storage and try again.", color = MaterialTheme.colorScheme.error)
             GradientButton(
                 "Add",
                 enabled = normSite != null && normUser != null && ver != null && existing == null,
-                onClick = { onOpen(session.add(normSite!!, normUser!!, ver!!, mode)) },
+                onClick = {
+                    try {
+                        onOpen(session.add(normSite!!, normUser!!, ver!!, mode))
+                    } catch (e: java.io.IOException) {
+                        saveFailed = true
+                    }
+                },
             )
         }
     }
@@ -318,6 +326,14 @@ fun DetailScreen(session: Session, site: String, user: String, onBack: () -> Uni
     val onCopy: (String) -> Unit = { pw ->
         platform.copySecret(pw, seconds)
         scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar("Copied. Clipboard clears in $seconds s.") }
+    }
+
+    fun saveChange(change: () -> Unit) {
+        try {
+            change()
+        } catch (e: java.io.IOException) {
+            scope.launch { snackbar.showSnackbar("Could not save the change. Check storage and try again.") }
+        }
     }
 
     if (current == null) {
@@ -389,7 +405,12 @@ fun DetailScreen(session: Session, site: String, user: String, onBack: () -> Uni
                     ModePicker(mode) { mode = it }
                 }
             },
-            confirmButton = { TextButton(onClick = { session.rotate(current, mode); confirmRotate = false }) { Text("Switch") } },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRotate = false
+                    saveChange { session.rotate(current, mode) }
+                }) { Text("Switch") }
+            },
             dismissButton = { TextButton(onClick = { confirmRotate = false }) { Text("Cancel") } },
         )
     }
@@ -399,7 +420,12 @@ fun DetailScreen(session: Session, site: String, user: String, onBack: () -> Uni
             icon = { Icon(Icons.Rounded.Delete, null) },
             title = { Text("Delete v${r.version} from the archive?") },
             text = { Text("Only this old version disappears from the list. The current password doesn't change.") },
-            confirmButton = { TextButton(onClick = { session.removeVersion(r); deleteVersion = null }) { Text("Delete") } },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleteVersion = null
+                    saveChange { session.removeVersion(r) }
+                }) { Text("Delete") }
+            },
             dismissButton = { TextButton(onClick = { deleteVersion = null }) { Text("Cancel") } },
         )
     }
@@ -409,7 +435,12 @@ fun DetailScreen(session: Session, site: String, user: String, onBack: () -> Uni
             icon = { Icon(Icons.Rounded.Delete, null) },
             title = { Text("Remove ${current.label}?") },
             text = { Text("Removes the site and its archive from the list. The passwords themselves don't change, you can add the site again any time.") },
-            confirmButton = { TextButton(onClick = { session.remove(current); confirmRemove = false; onBack() }) { Text("Remove") } },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRemove = false
+                    saveChange { session.remove(current); onBack() }
+                }) { Text("Remove") }
+            },
             dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } },
         )
     }

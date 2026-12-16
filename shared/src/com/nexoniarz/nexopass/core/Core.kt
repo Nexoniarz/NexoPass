@@ -47,9 +47,11 @@ object NexoPass {
     }
 
     fun loadWords(bytes: ByteArray): List<String> {
-        val sum = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        // Git on Windows can convert LF to CRLF. Verify the canonical bytes.
+        val canonical = bytes.decodeToString(throwOnInvalidSequence = true).replace("\r\n", "\n")
+        val sum = MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray()).joinToString("") { "%02x".format(it) }
         require(sum == WORDLIST_SHA256) { "Word list differs from the EFF original" }
-        return bytes.decodeToString().lines().filter { it.isNotEmpty() }.map { it.substringAfter('\t') }
+        return canonical.lines().filter { it.isNotEmpty() }.map { it.substringAfter('\t') }
     }
 
     private fun isAsciiSpace(c: Char) = c == ' ' || c in '\t'..'\r'
@@ -273,24 +275,21 @@ fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
 class Vault(private val file: File, private val key: ByteArray, private val codec: VaultCodec) {
     val records = mutableListOf<Rec>()
 
-    fun exists() = file.exists()
-
     /** Returns false when the key is wrong (or the file is damaged). */
     fun load(): Boolean {
         records.clear()
-        if (!file.exists()) return true
+        if (!file.exists()) return false
         val text = codec.decode(key, file.readBytes()) ?: return false
         records += parse(text)
         return true
     }
 
-    fun save() {
-        val out = codec.encode(key, text(records))
-        file.parentFile?.mkdirs()
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeBytes(out)
-        if (file.exists()) file.copyTo(File(file.parentFile, file.name + ".bak"), overwrite = true)
-        check(tmp.renameTo(file)) { "Could not save the vault" }
+    fun create() = VaultFiles.write(file, codec.encode(key, text(emptyList())), true)
+
+    private fun commit(next: List<Rec>) {
+        VaultFiles.write(file, codec.encode(key, text(next)), false)
+        records.clear()
+        records += next
     }
 
     fun current(site: String, user: String) = records.firstOrNull { it.site == site && it.user == user && it.current }
@@ -302,39 +301,38 @@ class Vault(private val file: File, private val key: ByteArray, private val code
 
     fun add(site: String, user: String, version: Int, mode: String): Rec {
         check(current(site, user) == null) { "Already on the list" }
-        return Rec(site, user, version, mode, today()).also { records += it; save() }
+        return Rec(site, user, version, mode, today()).also { commit(records + it) }
     }
 
     fun rotate(old: Rec, newMode: String = old.mode): Rec {
         val i = records.indexOf(old)
         check(i >= 0 && old.current)
-        records[i] = old.copy(until = today())
-        return Rec(old.site, old.user, old.version + 1, newMode, today()).also { records += it; save() }
+        val next = records.toMutableList()
+        next[i] = old.copy(until = today())
+        return Rec(old.site, old.user, old.version + 1, newMode, today()).also { commit(next + it) }
     }
 
     /** Deletes one archived version; the current one stays. */
     fun removeVersion(r: Rec) {
         check(!r.current)
-        records.remove(r)
-        save()
+        commit(records - r)
     }
 
     fun remove(r: Rec) {
-        records.removeAll { it.same(r) }
-        save()
+        commit(records.filterNot { it.same(r) })
     }
 
     /** Adds what [other] knows; returns how many site versions were new. */
     fun mergeIn(other: List<Rec>): Int {
         val before = records.map { Triple(it.site, it.user, it.version) }.toSet()
         val merged = merge(records, other)
-        records.clear()
-        records += merged
-        save()
+        commit(merged)
         return merged.count { Triple(it.site, it.user, it.version) !in before }
     }
 
     private fun today() = LocalDate.now().toString()
+
+    class FormatConflict(val label: String) : IllegalArgumentException(label)
 
     companion object {
         private const val HEADER = "# nexopass vault v1"
@@ -364,7 +362,11 @@ class Vault(private val file: File, private val key: ByteArray, private val code
         fun merge(a: List<Rec>, b: List<Rec>): List<Rec> =
             (a + b).groupBy { it.site to it.user }.values.flatMap { group ->
                 val byVersion = group.groupBy { it.version }.toSortedMap()
-                    .mapValues { (_, same) -> same.firstOrNull { !it.current } ?: same.first() }
+                    .mapValues { (_, same) ->
+                        val first = same.first()
+                        if (same.any { it.mode != first.mode }) throw FormatConflict(first.label)
+                        same.firstOrNull { !it.current } ?: first
+                    }
                 val versions = byVersion.keys.toList()
                 versions.mapIndexed { i, v ->
                     val r = byVersion.getValue(v)

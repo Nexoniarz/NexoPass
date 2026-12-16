@@ -2,6 +2,7 @@ package com.nexoniarz.nexopass.app
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.nexoniarz.nexopass.core.VaultFiles
 import com.nexoniarz.nexopass.core.VaultCodec
 import java.io.File
 
@@ -52,8 +53,7 @@ interface Platform {
     /** Folder with one sub-folder per account. */
     val accountsDir: File
     val prefs: Prefs
-    /** True once after an older single-vault layout was moved into the account "main". */
-    val migrated: Boolean
+    val migration: VaultFiles.Migration
     /** Shown in About. */
     val aboutText: String
     /** PC: auto-lock never goes below this, so file dialogs don't lock the app. */

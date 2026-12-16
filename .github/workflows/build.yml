@@ -1,6 +1,6 @@
 name: Build
 
-# Every push builds and tests everything; a tag like v1.3.0 also publishes a
+# Every push builds and tests everything; a tag like v26.12.01 also publishes a
 # release with the Android APK, the Linux packages and the Windows installer.
 on:
   push:
@@ -30,6 +30,10 @@ jobs:
           KEYSTORE_B64: ${{ secrets.NEXOPASS_KEYSTORE_B64 }}
         run: |
           # Same key as the APKs built before, so the app updates in place.
+          if [[ $GITHUB_REF == refs/tags/v* && -z $KEYSTORE_B64 ]]; then
+            echo "::error::Release signing key missing. Refusing to publish a debug-signed update."
+            exit 1
+          fi
           if [[ -n $KEYSTORE_B64 ]]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
             echo "NEXOPASS_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
@@ -44,7 +48,8 @@ jobs:
         shell: bash
         run: |
           mkdir dist
-          cp android/build/outputs/apk/release/android-release.apk "dist/NexoPass-${GITHUB_REF_NAME#v}-android.apk"
+          v=$(tr -d '[:space:]' < shared/resources/nexopass-version.txt)
+          cp android/build/outputs/apk/release/android-release.apk "dist/NexoPass-$v-android.apk"
       - uses: actions/upload-artifact@v4
         with: { name: android, path: dist/* }
 
@@ -68,9 +73,10 @@ jobs:
         shell: bash
         run: |
           mkdir dist
-          cp desktop/build/compose/binaries/main/deb/*.deb dist/
-          cp desktop/build/compose/binaries/main/rpm/*.rpm dist/
-          cp desktop/build/compose/jars/*.jar dist/
+          v=$(tr -d '[:space:]' < shared/resources/nexopass-version.txt)
+          cp desktop/build/compose/binaries/main/deb/*.deb "dist/nexopass-gui_${v}_amd64.deb"
+          cp desktop/build/compose/binaries/main/rpm/*.rpm "dist/nexopass-gui-$v.x86_64.rpm"
+          cp desktop/build/compose/jars/*.jar "dist/NexoPass-$v-linux.jar"
       - uses: actions/upload-artifact@v4
         with: { name: linux, path: dist/* }
 
@@ -87,13 +93,38 @@ jobs:
           if [[ $GITHUB_REF == refs/tags/v* ]]; then echo "GRADLE_ARGS=-PappVersion=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"; fi
       - name: Build installer and portable version
         shell: bash
-        run: ./gradlew :desktop:packageMsi :desktop:createDistributable $GRADLE_ARGS
+        run: ./gradlew :desktop:test :desktop:packageMsi :desktop:createDistributable $GRADLE_ARGS
+      - name: Launch bundled Windows JVM and verify the app window
+        shell: pwsh
+        run: |
+          $env:NEXOPASS_HOME = Join-Path $env:RUNNER_TEMP 'NexoPass smoke test'
+          $exe = Resolve-Path 'desktop/build/compose/binaries/main/app/NexoPass/NexoPass.exe'
+          $app = Start-Process -FilePath $exe.Path -PassThru
+          try {
+            for ($i = 0; $i -lt 60; $i++) {
+              Start-Sleep -Seconds 1
+              $app.Refresh()
+              if ($app.HasExited) { throw "Early exit ($($app.ExitCode))" }
+              if ($app.MainWindowTitle -eq 'NexoPass' -and $app.Responding) {
+                Start-Sleep -Seconds 3
+                $app.Refresh()
+                # A launcher error dialog can also have the title NexoPass.
+                if (!$app.HasExited -and $app.MainWindowTitle -eq 'NexoPass' -and $app.Responding) {
+                  $modules = $app.Modules.ModuleName
+                  if ($modules -contains 'jvm.dll' -and $modules -contains 'awt.dll') { return }
+                }
+              }
+            }
+            throw 'No responsive NexoPass window within 60 seconds'
+          } finally {
+            if (!$app.HasExited) { $app.Kill(); $app.WaitForExit() }
+          }
       - name: Collect
         shell: pwsh
         run: |
           New-Item -ItemType Directory dist | Out-Null
-          Copy-Item desktop/build/compose/binaries/main/msi/*.msi dist/
-          $v = "$env:GITHUB_REF_NAME".TrimStart("v")
+          $v = (Get-Content shared/resources/nexopass-version.txt -Raw).Trim()
+          Copy-Item desktop/build/compose/binaries/main/msi/*.msi "dist/NexoPass-$v.msi"
           Compress-Archive -Path desktop/build/compose/binaries/main/app/NexoPass -DestinationPath "dist/NexoPass-$v-windows-portable.zip"
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: dist/* }

@@ -7,7 +7,7 @@ plugins {
     id("org.jetbrains.compose")
 }
 
-val appVersion = rootProject.extra["appVersion"] as String
+val installerVersion = rootProject.extra["installerVersion"] as String
 
 kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
@@ -20,6 +20,7 @@ java {
 sourceSets {
     main {
         kotlin.srcDir("../shared/src")
+        java.srcDir("../shared/src")
         resources.srcDir("../shared/resources")
     }
 }
@@ -45,13 +46,13 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "NexoPass"
-            packageVersion = appVersion
+            packageVersion = installerVersion
             vendor = "Nexoniarz"
             description = "Passwords derived from a master, nothing stored in plain text"
             copyright = "Copyright 2026 Nexoniarz. Apache License 2.0."
             licenseFile.set(rootProject.file("LICENSE"))
             // Bundled Java runtime: nothing to install, nothing taken from the system.
-            modules("java.instrument", "java.naming", "java.sql", "jdk.unsupported", "jdk.crypto.ec")
+            includeAllModules = true
 
             linux {
                 packageName = "nexopass-gui"

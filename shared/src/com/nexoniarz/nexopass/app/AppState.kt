@@ -3,6 +3,7 @@ package com.nexoniarz.nexopass.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.nexoniarz.nexopass.core.VaultFiles
 import com.nexoniarz.nexopass.core.Export
 import com.nexoniarz.nexopass.core.NexoPass
 import com.nexoniarz.nexopass.core.Rec
@@ -32,7 +33,7 @@ class AppState(val platform: Platform, val words: List<String>) {
     /** Set when the account's master isn't in the keyring yet. */
     var needsMaster by mutableStateOf<String?>(null)
         private set
-    var migrated by mutableStateOf(platform.migrated)
+    var migrated by mutableStateOf(platform.migration == VaultFiles.Migration.MOVED)
         private set
     var firstRunCheck by mutableStateOf<String?>(null)
 
@@ -47,7 +48,7 @@ class AppState(val platform: Platform, val words: List<String>) {
 
     fun refreshAccounts() {
         accounts = accountsDir.listFiles()
-            ?.filter { File(it, platform.codec.fileName).exists() }
+            ?.filter { File(it, platform.codec.fileName).isFile }
             ?.map { it.name }?.sorted() ?: emptyList()
         if (accounts.isNotEmpty() && current !in accounts) prefs.currentAccount = accounts.first()
     }
@@ -81,7 +82,7 @@ class AppState(val platform: Platform, val words: List<String>) {
     /** New account: empty vault, master into the keyring. Slow. */
     fun createAccount(name: String, master: ByteArray) {
         val u = Unlocked(NexoPass.vaultKey(master), master)
-        vault(name, u.vaultKey).save()
+        vault(name, u.vaultKey).create()
         keyring[name] = u
         refreshAccounts()
         firstRunCheck = NexoPass.checkWords(master, words)
@@ -121,14 +122,28 @@ class AppState(val platform: Platform, val words: List<String>) {
 
     fun masterOf(name: String) = keyring[name]?.master?.decodeToString()
 
-    fun renameAccount(old: String, new: String) {
-        session?.close()
-        session = null
-        File(accountsDir, old).renameTo(File(accountsDir, new))
-        keyring.remove(old)?.let { keyring[new] = it }
-        saveKeyring()
+    fun renameAccount(old: String, new: String): Boolean {
+        val source = File(accountsDir, old).toPath()
+        val target = File(accountsDir, new).toPath()
+        val updated = LinkedHashMap(keyring)
+        updated.remove(old)?.let { updated[new] = it }
+        try {
+            java.nio.file.Files.move(source, target)
+            try {
+                innerKey?.let { lock.save(it, updated) }
+            } catch (e: java.io.IOException) {
+                java.nio.file.Files.move(target, source)
+                throw e
+            }
+        } catch (e: java.io.IOException) {
+            refreshAccounts()
+            if (old !in accounts && new in accounts) openAccount(new)
+            return false
+        }
+        keyring = updated
         refreshAccounts()
         openAccount(new)
+        return true
     }
 
     /** True when [master] opens [name]. Slow. */

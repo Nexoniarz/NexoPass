@@ -31,6 +31,7 @@ import com.nexoniarz.nexopass.app.KeyValue
 import com.nexoniarz.nexopass.app.LocalPlatform
 import com.nexoniarz.nexopass.app.Platform
 import com.nexoniarz.nexopass.app.Prefs
+import com.nexoniarz.nexopass.core.VaultFiles
 import com.nexoniarz.nexopass.core.AesVaultCodec
 import com.nexoniarz.nexopass.core.NexoPass
 import com.nexoniarz.nexopass.ui.App
@@ -82,19 +83,14 @@ class AndroidPlatform(private val activity: FragmentActivity) : Platform {
     override val accountsDir = File(activity.filesDir, "accounts")
     override val codec = AesVaultCodec
     override val lock = AndroidLock(activity, activity.filesDir, prefs)
-    override val migrated = migrate()
+    override val migration = VaultFiles.migrate(File(activity.filesDir, codec.fileName), accountsDir)
     override val aboutText = "Same passwords as nexopass on the PC. Nothing leaves this phone: the app has no internet permission."
 
-    /** 1.0/1.1 kept one vault in filesDir; it becomes the account "main". */
-    private fun migrate(): Boolean {
-        val old = File(activity.filesDir, "vault.bin")
-        if (!old.exists() || File(accountsDir, "main").exists()) return false
-        File(accountsDir, "main").mkdirs()
-        old.renameTo(File(accountsDir, "main/vault.bin"))
-        File(activity.filesDir, "vault.bin.bak").takeIf { it.exists() }?.renameTo(File(accountsDir, "main/vault.bin.bak"))
-        lock.wipe() // the old format held a single master
-        prefs.currentAccount = "main"
-        return true
+    init {
+        if (migration == VaultFiles.Migration.MOVED) {
+            lock.wipe() // The previous unlock held a single master.
+            prefs.currentAccount = "main"
+        }
     }
 
     override fun resource(name: String) = activity.assets.open(name).use { it.readBytes() }
