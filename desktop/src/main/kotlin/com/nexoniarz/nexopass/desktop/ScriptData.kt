@@ -48,12 +48,14 @@ fun privateFile(f: File) {
 /** Writes through a temp file so a crash never leaves half a file. */
 fun writeAtomically(f: File, bytes: ByteArray) {
     f.parentFile?.mkdirs()
-    val tmp = File(f.parentFile, f.name + ".tmp")
-    tmp.writeBytes(bytes)
-    privateFile(tmp)
-    if (!tmp.renameTo(f)) {
-        f.delete()
-        check(tmp.renameTo(f)) { "Could not save ${f.name}" }
+    val tmp = File.createTempFile("nexo-", ".tmp", f.absoluteFile.parentFile)
+    try {
+        privateFile(tmp)
+        tmp.writeBytes(bytes)
+        java.nio.file.Files.move(tmp.toPath(), f.toPath(),
+            java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    } finally {
+        tmp.delete()
     }
 }
 

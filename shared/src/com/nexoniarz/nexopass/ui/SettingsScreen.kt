@@ -27,8 +27,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-const val APP_VERSION = "1.3.1"
-
 private fun bioLabel(mode: String) = when (mode) {
     "strong" -> "Fingerprint or face"
     "device" -> "Biometrics or phone screen lock"
@@ -41,6 +39,7 @@ fun SettingsScreen(app: AppState, session: Session, onBack: () -> Unit) {
     val prefs = app.prefs
     val quick = app.lock
     val platform = LocalPlatform.current
+    val version = remember { platform.resource("nexopass-version.txt").decodeToString().trim() }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     fun toast(msg: String) = scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(msg) }
@@ -61,8 +60,17 @@ fun SettingsScreen(app: AppState, session: Session, onBack: () -> Unit) {
         if (bytes == null) return@rememberImport
         busy = true
         scope.launch {
-            val n = withContext(Dispatchers.Default) { session.importBytes(bytes) }
-            busy = false
+            val n = try {
+                withContext(Dispatchers.Default) { session.importBytes(bytes) }
+            } catch (e: Vault.FormatConflict) {
+                toast("Import stopped. ${e.label} has two password formats. Check both copies before importing.")
+                return@launch
+            } catch (e: java.io.IOException) {
+                toast("Could not save the import. Check available storage.")
+                return@launch
+            } finally {
+                busy = false
+            }
             toast(if (n == null) "Can't open it: exported from another account (different master), or not a NexoPass export." else "Imported: $n new entr${if (n == 1) "y" else "ies"}.")
         }
     }
@@ -119,7 +127,7 @@ fun SettingsScreen(app: AppState, session: Session, onBack: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Logo(48.dp)
                     Column(Modifier.padding(start = 14.dp)) {
-                        Text("NexoPass $APP_VERSION", style = MaterialTheme.typography.titleMedium.copy(brush = BrandBrush, fontWeight = FontWeight.Bold))
+                        Text("NexoPass $version", style = MaterialTheme.typography.titleMedium.copy(brush = BrandBrush, fontWeight = FontWeight.Bold))
                         Text("Made by Nexoniarz", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -137,7 +145,7 @@ fun SettingsScreen(app: AppState, session: Session, onBack: () -> Unit) {
     when (dialog) {
         "rename" -> RenameDialog(app, session.name, onDismiss = { dialog = null }) { new ->
             dialog = null
-            app.renameAccount(session.name, new)
+            if (!app.renameAccount(session.name, new)) toast("Could not rename the account. Check storage and the new name.")
         }
         "verify-master" -> VerifyDialog(app, "to see the master of '${session.name}'", onDismiss = { dialog = null }) {
             dialog = null

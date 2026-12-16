@@ -4,6 +4,7 @@ import com.nexoniarz.nexopass.app.*
 import com.nexoniarz.nexopass.core.*
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,6 +19,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -48,7 +55,7 @@ fun GradientButton(text: String, enabled: Boolean, onClick: () -> Unit) {
             .fillMaxWidth()
             .height(54.dp)
             .clip(CircleShape)
-            .background(if (enabled) BrandBrush else SolidColor(MaterialTheme.colorScheme.surfaceVariant))
+            .background(if (enabled) ButtonBrush else SolidColor(MaterialTheme.colorScheme.surfaceVariant))
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -61,10 +68,27 @@ fun GradientButton(text: String, enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
+// Same 108-unit paths as desktop/icons/nexopass.svg and the Android adaptive icon.
+private val shackle = PathParser().parsePathString("M35 46V37C35 13 73 13 73 37V46").toPath()
+private val ribbon = PathParser().parsePathString(
+    "M25 86V50Q25 43 32 43H40L68 69V50Q68 43 75 43H83V79Q83 86 76 86H68L40 60V79Q40 86 33 86Z"
+).toPath()
+private val stems = PathParser().parsePathString(
+    "M25 86V50Q25 43 32 43H40V79Q40 86 33 86Z M68 50Q68 43 75 43H83V79Q83 86 76 86H68Z"
+).toPath()
+
 @Composable
 fun Logo(size: Dp) {
-    Box(Modifier.size(size).clip(CircleShape).background(BrandBrush), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.Key, null, tint = Color.White, modifier = Modifier.size(size * .5f))
+    val tile = Brush.linearGradient(0f to Color(0xFF343299), .58f to Color(0xFF182353), 1f to Color(0xFF0B394E))
+    Canvas(Modifier.size(size).clip(RoundedCornerShape(25)).background(tile)) {
+        scale(this.size.width / 108f, pivot = Offset.Zero) {
+            val white = Color(0xFFF6FAFF)
+            drawPath(shackle, white, style = Stroke(width = 10f, cap = StrokeCap.Round))
+            drawPath(ribbon, Brush.linearGradient(
+                listOf(Color(0xFF6CFFDA), Color(0xFF41CAFF)), Offset(25f, 43f), Offset(83f, 86f)
+            ))
+            drawPath(stems, white)
+        }
     }
 }
 

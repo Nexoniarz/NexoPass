@@ -1,13 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
+  <title>NexoPass</title>
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8B5CF6"/>
-      <stop offset="1" stop-color="#22D3EE"/>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#343299"/>
+      <stop offset=".58" stop-color="#182353"/>
+      <stop offset="1" stop-color="#0B394E"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#6CFFDA"/>
+      <stop offset="1" stop-color="#41CAFF"/>
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="104" height="104" rx="26" fill="url(#g)"/>
-  <g transform="rotate(-45 54 54)" fill="#FFFFFF">
-    <path fill-rule="evenodd" d="M42,40a14,14 0,1 1,0 28a14,14 0,1 1,0 -28zM42,48.5a5.5,5.5 0,1 0,0 11a5.5,5.5 0,1 0,0 -11z"/>
-    <path d="M54,50.5h26v7h-4v7h-7v-7h-3v5h-6v-5h-6z"/>
-  </g>
+  <rect x="2" y="2" width="104" height="104" rx="26" fill="url(#tile)"/>
+  <path d="M35 46V37C35 13 73 13 73 37V46" stroke="#F6FAFF" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <path d="M25 86V50Q25 43 32 43H40L68 69V50Q68 43 75 43H83V79Q83 86 76 86H68L40 60V79Q40 86 33 86Z" fill="url(#ribbon)"/>
+  <path d="M25 86V50Q25 43 32 43H40V79Q40 86 33 86Z M68 50Q68 43 75 43H83V79Q83 86 76 86H68Z" fill="#F6FAFF"/>
 </svg>

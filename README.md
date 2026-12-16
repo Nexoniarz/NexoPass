@@ -2,27 +2,21 @@
 
 # NexoPass
 
-Passwords derived from a master, nothing stored in plain text. For Android, Linux and Windows, and as the `nexopass` command on NixOS.
-
-*Made by **Nexoniarz***
+NexoPass is an offline password generator for Android, Linux and Windows, made by **Nexoniarz**. On Linux you can also use it from the terminal with `nexopass`.
 
 ## How it works
 
-Every password is computed, never saved:
+Say you have two GitHub accounts. Add GitHub twice, once for each login. Choose a passphrase or a string of characters for each one. NexoPass uses your master password, site, login, version and format to generate the same password whenever you need it.
 
-```
-password = Argon2id(master, site + version + type + login)
-```
+When you change a password, rotate the entry in NexoPass and set the new password on the website. You can still find the previous version in the archive.
 
-The same master gives the same password on every device. What NexoPass does store is the site list of each account (which sites, their current version, an archive of old versions), encrypted with a key derived from that account's master.
+Each NexoPass account has its own master password and encrypted site list. One app unlock opens all your accounts on that device. Keep your masters somewhere safe. If you run out of unlock attempts, you’ll need them to regain access.
 
-- **Accounts.** Several accounts, each with its own master and site list. Switch in one click.
-- **App unlock.** A password or PIN (on the phone also a pattern and fingerprint/face) unlocks every account; a master is only typed to create or recover an account. Too many wrong tries remove it, and you recover with the master.
-- **Data breach?** Rotate the site to a new version; the old one goes to the archive.
-- **Passwords** of 5-15 words or 12-64 characters, chosen per site.
-- **Typos** like "discrod" get a "did you mean discord?".
-- **Export/import** with encrypted OpenPGP files, the same format everywhere, to move a site list between phone and PC.
-- Clipboard cleared after a while (and hidden from KDE's clipboard history), auto-lock, screenshots blocked on the phone, no internet access at all.
+## Updating or moving devices
+
+Install the update over your current copy. On Android, use a newer APK signed with the same key. If Android rejects the update, keep the installed app and export your data before troubleshooting. Uninstalling or clearing app data can erase your local copy.
+
+Before updating, export each account separately. To move to another device, create an account with the same master and import its encrypted file. The export includes site details and version history. App settings and device unlock methods stay on the original device.
 
 ## Download
 
@@ -71,7 +65,11 @@ desktop/    Linux/Windows app (Compose Multiplatform): script-compatible storage
 ./gradlew :desktop:test                     # passwords must match the script
 ```
 
-GitHub Actions builds everything on each push; a `v*` tag publishes a release.
+## Releases
+
+Set the version in [nexopass-version.txt](shared/resources/nexopass-version.txt). Use two digits each for the year, month and release number. For example, `26.12.01` is a regular release. Its first two patches are `26.12.01.01` and `26.12.01.02`.
+
+Push a matching tag such as `v26.12.01` to publish through GitHub Actions. The workflow tests the desktop app on Linux and Windows, opens the packaged Windows app and requires the Android signing key for releases. Native installers use three numeric fields internally, so `26.12.01.02` becomes `26.12.102` in the package manager.
 
 ## Compatibility
 

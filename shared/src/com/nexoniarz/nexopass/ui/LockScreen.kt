@@ -68,13 +68,20 @@ fun LockScreen(app: AppState) {
         }
     }
 
-    LaunchedEffect(Unit) {
-        if (!recover && quick.bioMode != "off") unlockBio()
+    if (app.platform.migration == VaultFiles.Migration.BLOCKED && app.accounts.isEmpty()) {
+        CenteredColumn {
+            Header("Could not move your existing vault.")
+            Text("Your original vault is still in place. Check storage space and folder permissions, then restart NexoPass.")
+        }
+        return
     }
-
     if (app.accounts.isEmpty()) {
         FirstRun(app)
         return
+    }
+
+    LaunchedEffect(Unit) {
+        if (!recover && quick.bioMode != "off") unlockBio()
     }
 
     CenteredColumn {
@@ -139,18 +146,10 @@ fun AccountChips(accounts: List<String>, selected: String, onPick: (String) -> U
 
 @Composable
 private fun FirstRun(app: AppState) {
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
     CenteredColumn {
         Header("Welcome. Create your first account.")
         GlassCard {
-            CreateAccountForm(app, busy, defaultName = "main") { name, m ->
-                busy = true
-                scope.launch {
-                    withContext(Dispatchers.Default) { app.createAccount(name, m.toByteArray()) }
-                    busy = false
-                }
-            }
+            CreateAccountForm(app, defaultName = "main")
         }
     }
 }

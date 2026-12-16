@@ -15,24 +15,24 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-val Violet = Color(0xFF8B5CF6)
-val Cyan = Color(0xFF22D3EE)
+val Violet = Color(0xFF928BFF)
+val Cyan = Color(0xFF58DACB)
 val Pink = Color(0xFFF472B6)
 
 private val Dark = darkColorScheme(
-    primary = Color(0xFFB69CFF),
-    onPrimary = Color(0xFF24005A),
-    primaryContainer = Color(0xFF4B2A9E),
-    onPrimaryContainer = Color(0xFFEADDFF),
+    primary = Color(0xFFB7B9FF),
+    onPrimary = Color(0xFF171858),
+    primaryContainer = Color(0xFF353A88),
+    onPrimaryContainer = Color(0xFFE1E4FF),
     secondary = Cyan,
     onSecondary = Color(0xFF00363F),
     secondaryContainer = Color(0xFF0E4E5A),
     onSecondaryContainer = Color(0xFFB8F2FF),
     tertiary = Pink,
     onTertiary = Color(0xFF4A0029),
-    background = Color(0xFF07080F),
+    background = Color(0xFF090F1B),
     onBackground = Color(0xFFE6E1F2),
-    surface = Color(0xFF0D0F1C),
+    surface = Color(0xFF101827),
     onSurface = Color(0xFFE6E1F2),
     surfaceVariant = Color(0xFF1E2135),
     onSurfaceVariant = Color(0xFFC6C2DA),
@@ -48,9 +48,9 @@ private val Dark = darkColorScheme(
 )
 
 private val Light = lightColorScheme(
-    primary = Color(0xFF6236D9),
+    primary = Color(0xFF4338CA),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE9DDFF),
+    primaryContainer = Color(0xFFE0E5FF),
     onPrimaryContainer = Color(0xFF22005D),
     secondary = Color(0xFF00788C),
     onSecondary = Color.White,
@@ -58,16 +58,16 @@ private val Light = lightColorScheme(
     onSecondaryContainer = Color(0xFF001F25),
     tertiary = Color(0xFFB0306E),
     onTertiary = Color.White,
-    background = Color(0xFFF7F4FF),
+    background = Color(0xFFF4F7FC),
     onBackground = Color(0xFF1B1A24),
-    surface = Color(0xFFFBF9FF),
+    surface = Color(0xFFFAFBFF),
     onSurface = Color(0xFF1B1A24),
     surfaceVariant = Color(0xFFE6E0F4),
     onSurfaceVariant = Color(0xFF48455A),
-    surfaceContainerLow = Color(0xFFF3EFFC),
-    surfaceContainer = Color(0xFFEEE9F9),
-    surfaceContainerHigh = Color(0xFFE8E3F5),
-    surfaceContainerHighest = Color(0xFFE2DCF0),
+    surfaceContainerLow = Color(0xFFEEF3FB),
+    surfaceContainer = Color(0xFFE8EFF8),
+    surfaceContainerHigh = Color(0xFFE2EAF6),
+    surfaceContainerHighest = Color(0xFFDAE4F2),
     outline = Color(0xFF79758C),
     outlineVariant = Color(0xFFCAC4DC),
 )
@@ -80,8 +80,9 @@ private val NexoShapes = Shapes(
     extraLarge = RoundedCornerShape(36.dp),
 )
 
-/** Violet to cyan, used for the logo, headline and main buttons. */
-val BrandBrush = Brush.linearGradient(listOf(Violet, Cyan))
+val ButtonBrush = Brush.linearGradient(listOf(Color(0xFF4338CA), Color(0xFF006E76)))
+val BrandBrush: Brush
+    @Composable get() = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary))
 
 @Composable
 fun NexoTheme(dark: Boolean, content: @Composable () -> Unit) {
