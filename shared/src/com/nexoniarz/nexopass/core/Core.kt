@@ -274,6 +274,7 @@ fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
  */
 class Vault(private val file: File, private val key: ByteArray, private val codec: VaultCodec) {
     val records = mutableListOf<Rec>()
+    val options = SiteOptions(File(file.parentFile, "site-options.bin"), key)
 
     /** Returns false when the key is wrong (or the file is damaged). */
     fun load(): Boolean {

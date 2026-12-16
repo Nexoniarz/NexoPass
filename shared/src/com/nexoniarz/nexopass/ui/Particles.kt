@@ -23,8 +23,7 @@ private const val LINK_DP = 110f
 
 /**
  * Drifting dots joined by faint lines when they come close, over two soft
- * glows. Stands still when turned off in settings or when the system
- * turned animations off.
+ * glows. Respect both the app preference and system animation settings.
  */
 @Composable
 fun ParticleBackground(dark: Boolean, animated: Boolean, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
@@ -64,6 +63,7 @@ fun ParticleBackground(dark: Boolean, animated: Boolean, modifier: Modifier = Mo
             val h = size.height
             drawRect(Brush.radialGradient(listOf(Violet.copy(alpha = if (dark) .28f else .16f), Color.Transparent), Offset(w * .1f, h * .12f), w * .9f))
             drawRect(Brush.radialGradient(listOf(Cyan.copy(alpha = if (dark) .18f else .12f), Color.Transparent), Offset(w * .95f, h * .85f), w * .9f))
+            if (!animated) return@Canvas
             for (i in 0 until COUNT) {
                 val a = p[i]
                 val ax = a[0] * w
@@ -73,10 +73,10 @@ fun ParticleBackground(dark: Boolean, animated: Boolean, modifier: Modifier = Mo
                     val dy = ay - p[j][1] * h
                     val d = sqrt(dx * dx + dy * dy)
                     if (d < link) {
-                        drawLine(dot.copy(alpha = (1f - d / link) * .22f), Offset(ax, ay), Offset(p[j][0] * w, p[j][1] * h), strokeWidth = 1.2f)
+                        drawLine(dot.copy(alpha = (1f - d / link) * .13f), Offset(ax, ay), Offset(p[j][0] * w, p[j][1] * h), strokeWidth = 1.2f)
                     }
                 }
-                drawCircle(dot.copy(alpha = .55f), radius = a[4] * density, center = Offset(ax, ay))
+                drawCircle(dot.copy(alpha = .36f), radius = a[4] * density, center = Offset(ax, ay))
             }
         }
         content()

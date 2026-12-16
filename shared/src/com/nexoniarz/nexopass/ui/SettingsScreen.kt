@@ -10,6 +10,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,6 +28,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+
+private val siteOrders = listOf("name" to "Name A–Z", "recent" to "Newest version first", "oldest" to "Oldest version first")
 
 private fun bioLabel(mode: String) = when (mode) {
     "strong" -> "Fingerprint or face"
@@ -113,7 +117,27 @@ fun SettingsScreen(app: AppState, session: Session, onBack: () -> Unit) {
             SectionTitle("Passwords")
             GlassCard(padding = 4.dp) {
                 SettingRow(Icons.Rounded.Password, "New sites use", modeLabel(prefs.defaultMode)) { dialog = "mode" }
+                SettingRow(Icons.Rounded.VisibilityOff, "Hide revealed passwords", "After ${prefs.revealSeconds} seconds") { dialog = "reveal" }
                 SettingRow(Icons.Rounded.ContentPaste, "Clipboard clears after", "${prefs.clipSeconds} s") { dialog = "clip" }
+            }
+
+            SectionTitle("Site alerts")
+            GlassCard(padding = 8.dp) {
+                SwitchRow(Icons.Rounded.Notifications, "Breach notices",
+                    "Review site-name matches dated on or after the saved password version.", prefs.breachAlerts) { prefs.breachAlerts = it }
+                Column(Modifier.padding(horizontal = 14.dp)) {
+                    Text("Uses a bundled list of public reports. No live checks. Open a site to dismiss or restore a match.",
+                        style = MaterialTheme.typography.bodySmall)
+                    BreachSource(session)
+                }
+            }
+
+            SectionTitle("Vault layout")
+            GlassCard(padding = 4.dp) {
+                SettingRow(Icons.AutoMirrored.Rounded.Sort, "Site order", siteOrders.firstOrNull { it.first == prefs.siteOrder }?.second ?: "Name") { dialog = "order" }
+                SwitchRow(Icons.Rounded.ViewWeek, "Two panes", "Keep the site list visible on wide screens", prefs.splitView) { prefs.splitView = it }
+                SwitchRow(Icons.AutoMirrored.Rounded.ViewList, "Compact rows", "Fit more sites in the list", prefs.compactRows) { prefs.compactRows = it }
+                SwitchRow(Icons.Rounded.VisibilityOff, "Mask logins", "Hide login names in lists", prefs.hideLogins) { prefs.hideLogins = it }
             }
 
             SectionTitle("Appearance")
@@ -180,6 +204,15 @@ fun SettingsScreen(app: AppState, session: Session, onBack: () -> Unit) {
         ) { prefs.autoLockMinutes = it.toInt(); dialog = null }
         "attempts" -> ChoiceDialog("Wrong attempts allowed", listOf("3", "5", "10").map { it to it }, prefs.maxAttempts.toString(), onDismiss = { dialog = null }) {
             prefs.maxAttempts = it.toInt()
+            dialog = null
+        }
+        "order" -> ChoiceDialog("Site order", siteOrders, prefs.siteOrder, onDismiss = { dialog = null }) {
+            prefs.siteOrder = it
+            dialog = null
+        }
+        "reveal" -> ChoiceDialog("Hide revealed passwords", listOf(5, 10, 15, 30, 60).map { it.toString() to "$it seconds" },
+            prefs.revealSeconds.toString(), onDismiss = { dialog = null }) {
+            prefs.revealSeconds = it.toInt()
             dialog = null
         }
         "clip" -> ChoiceDialog("Clipboard clears after", listOf(10, 15, 30, 60, 120).map { it.toString() to "$it seconds" }, prefs.clipSeconds.toString(), onDismiss = { dialog = null }) {
