@@ -4,6 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.nexoniarz.nexopass.core.VaultFiles
+import com.nexoniarz.nexopass.core.BreachIndex
+import com.nexoniarz.nexopass.core.BreachReport
+import com.nexoniarz.nexopass.core.SiteOptions
 import com.nexoniarz.nexopass.core.Export
 import com.nexoniarz.nexopass.core.NexoPass
 import com.nexoniarz.nexopass.core.Rec
@@ -18,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class AppState(val platform: Platform, val words: List<String>) {
     val prefs = platform.prefs
+    val breaches by lazy { BreachIndex(platform.resource("breaches.tsv").decodeToString()) }
     val lock = platform.lock
     private val accountsDir = platform.accountsDir
 
@@ -101,7 +105,7 @@ class AppState(val platform: Platform, val words: List<String>) {
     }
 
     private fun open(name: String, u: Unlocked): Boolean {
-        val s = Session(name, vault(name, u.vaultKey.copyOf()), words, prefs, u.master)
+        val s = Session(name, vault(name, u.vaultKey.copyOf()), words, prefs, u.master, breaches)
         if (!s.load()) return false
         session?.close()
         session = s
@@ -185,15 +189,36 @@ class AppState(val platform: Platform, val words: List<String>) {
     }
 }
 
-/** One open account. Nothing here is written to disk except its vault. */
-class Session(val name: String, private val vault: Vault, val words: List<String>, val prefs: Prefs, master: ByteArray) {
+/** One open account and its local display choices. */
+class Session(val name: String, private val vault: Vault, val words: List<String>, val prefs: Prefs, master: ByteArray, val breaches: BreachIndex) {
     private val master = master.copyOf()
     private val cache = ConcurrentHashMap<Rec, String>()
     var records by mutableStateOf(listOf<Rec>())
         private set
 
+    private var choices by mutableStateOf(emptySet<String>())
+    var optionsUnavailable by mutableStateOf(false)
+        private set
+
+    fun favorite(r: Rec) = SiteOptions.favorite(r) in choices
+    fun dismissed(r: Rec, report: BreachReport) = SiteOptions.dismissal(r, report) in choices
+    fun alerts(r: Rec) = if (!prefs.breachAlerts) emptyList() else breaches.reports(r.site)
+        .filter { it.needsReview(r) && !dismissed(r, it) }
+
+    fun toggleChoice(id: String) {
+        if (optionsUnavailable) throw java.io.IOException("Site options unavailable")
+        val next = if (id in choices) choices - id else choices + id
+        vault.options.write(next)
+        choices = next
+    }
+
     fun load(): Boolean {
         if (!vault.load()) return false
+        try {
+            choices = vault.options.read()
+        } catch (_: java.io.IOException) {
+            optionsUnavailable = true
+        }
         records = vault.records.toList()
         return true
     }

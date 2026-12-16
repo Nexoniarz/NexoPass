@@ -92,13 +92,16 @@ fun Logo(size: Dp) {
     }
 }
 
-private val avatarColors = listOf(Violet, Cyan, Pink, Color(0xFFF59E0B), Color(0xFF34D399), Color(0xFF60A5FA))
+private val avatarColors = listOf(
+    Color(0xFF5746B3), Color(0xFF16626D), Color(0xFF9C366F),
+    Color(0xFF935021), Color(0xFF146857), Color(0xFF345FA4),
+)
 
 @Composable
 fun Avatar(site: String, size: Dp) {
     val c = avatarColors[(site.hashCode() and 0x7fffffff) % avatarColors.size]
     Box(
-        Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(listOf(c, c.copy(alpha = .55f)))),
+        Modifier.size(size).clip(RoundedCornerShape(32)).background(c),
         contentAlignment = Alignment.Center,
     ) {
         Text(site.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * .42f).sp)

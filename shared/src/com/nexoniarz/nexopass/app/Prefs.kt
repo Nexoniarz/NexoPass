@@ -19,6 +19,12 @@ interface KeyValue {
 class Prefs(private val kv: KeyValue) {
     /** system, dark, light */
     var theme by StringPref("theme", "system")
+    var splitView by BoolPref("split_view", true)
+    var compactRows by BoolPref("compact_rows", false)
+    var hideLogins by BoolPref("hide_logins", false)
+    var siteOrder by StringPref("site_order", "name")
+    var breachAlerts by BoolPref("breach_alerts", true)
+    var revealSeconds by IntPref("reveal_seconds", 15)
     var particles by BoolPref("particles", true)
     /** Minutes in the background before the app locks; 0 = as soon as you leave. */
     var autoLockMinutes by IntPref("auto_lock", 5)

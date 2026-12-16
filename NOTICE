@@ -5,3 +5,8 @@ Licensed under the Apache License, Version 2.0 (see LICENSE).
 
 Includes the EFF Large Wordlist (CC BY 3.0 US, Electronic Frontier Foundation)
 and Bouncy Castle (MIT License).
+
+Public breach metadata from Have I Been Pwned (https://haveibeenpwned.com/)
+under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+NexoPass filters verified password-related reports and keeps the latest
+incident date for each domain. No personal records are included.

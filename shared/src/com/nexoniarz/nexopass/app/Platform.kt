@@ -66,6 +66,7 @@ interface Platform {
     @Composable fun BackHandler(enabled: Boolean, onBack: () -> Unit)
     /** Locks the app after the configured time away. */
     @Composable fun AutoLock(app: AppState)
+    @Composable fun VaultShortcuts(onSearch: () -> Unit, onAdd: () -> Unit) {}
     /** Returns a function that asks where to save, then writes [content]. */
     @Composable fun rememberExport(content: () -> ByteArray, onDone: (Boolean) -> Unit): (suggestedName: String) -> Unit
     /** Returns a function that asks for a file and passes its bytes (null if none/unreadable). */

@@ -9,6 +9,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,6 +29,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,68 +46,87 @@ import kotlinx.coroutines.withContext
 
 // --- site list -----------------------------------------------------------------------------
 
-@Composable
-fun ListScreen(app: AppState, session: Session, onOpen: (Rec) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit, onNewAccount: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var query by remember { mutableStateOf("") }
-    var checkWords by remember { mutableStateOf<String?>(null) }
-    val all = session.current
-    val q = query.trim().lowercase()
-    val list = all.filter { q.isEmpty() || q in it.site || q in it.user }
-    val guess = NexoPass.normalizeSite(query)
-    val didYouMean = if (list.isEmpty() && guess != null) NexoPass.suggestions(guess, "", all) else emptyList()
+enum class SiteFilter { All, Favorites, Alerts }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onAdd,
-                icon = { Icon(Icons.Rounded.Add, null) },
-                text = { Text("Add site") },
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-            )
-        },
-    ) { pad ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(pad),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                    Logo(44.dp)
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text("NexoPass", style = MaterialTheme.typography.headlineSmall.copy(brush = BrandBrush, fontWeight = FontWeight.Bold))
-                        AccountSwitcher(app, session, all.size, onNewAccount)
-                    }
-                    IconButton(onClick = { scope.launch { checkWords = withContext(Dispatchers.Default) { session.checkWords() } } }) {
-                        Icon(Icons.Rounded.Verified, "Check words")
-                    }
-                    IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "Settings") }
-                    FilledTonalIconButton(onClick = app::lock) { Icon(Icons.Rounded.Lock, "Lock") }
+@Composable
+fun ListScreen(
+    app: AppState, session: Session, all: List<Rec>, alerts: Set<Rec>,
+    query: String, onQuery: (String) -> Unit, filter: SiteFilter, onFilter: (SiteFilter) -> Unit,
+    listState: LazyListState, search: FocusRequester, active: Screen, onOpen: (Rec) -> Unit,
+    onAdd: () -> Unit, onSettings: () -> Unit, onNewAccount: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val prefs = session.prefs
+    var checkWords by remember { mutableStateOf<String?>(null) }
+    val q = query.trim().lowercase()
+    val selected = if (filter == SiteFilter.Alerts && !prefs.breachAlerts) SiteFilter.All else filter
+    val pool = when (selected) {
+        SiteFilter.All -> all
+        SiteFilter.Alerts -> all.filter { it in alerts }
+        SiteFilter.Favorites -> all.filter { session.favorite(it) }
+    }
+    val guess = NexoPass.normalizeSite(query)
+    val matches = pool.filter { q in it.site || q in it.user || ('.' in q && '@' !in q && it.site == guess) }
+    val list = when (prefs.siteOrder) {
+        "recent" -> matches.sortedByDescending { it.since }
+        "oldest" -> matches.sortedBy { it.since }
+        else -> matches
+    }
+    val suggestions = if (list.isEmpty() && guess != null) NexoPass.suggestions(guess, "", pool) else emptyList()
+    LaunchedEffect(prefs.breachAlerts) { if (!prefs.breachAlerts && filter == SiteFilter.Alerts) onFilter(SiteFilter.All) }
+
+    Scaffold(containerColor = Color.Transparent) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Logo(38.dp)
+                Text("NexoPass", Modifier.weight(1f).padding(start = 10.dp),
+                    style = MaterialTheme.typography.titleLarge.copy(brush = BrandBrush, fontWeight = FontWeight.Bold))
+                IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "Settings") }
+                FilledTonalIconButton(onClick = app::lock) { Icon(Icons.Rounded.Lock, "Lock") }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { AccountSwitcher(app, session, all.size, onNewAccount) }
+                IconButton(onClick = { scope.launch { checkWords = withContext(Dispatchers.Default) { session.checkWords() } } }) {
+                    Icon(Icons.Rounded.Verified, "Check words", tint = MaterialTheme.colorScheme.primary)
                 }
             }
-            item {
-                OutlinedTextField(
-                    query, { query = it }, Modifier.fillMaxWidth(),
-                    placeholder = { Text("Search sites") },
-                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                    trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Clear") } },
-                    singleLine = true,
-                    shape = CircleShape,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = .7f),
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = .85f),
-                    ),
-                )
+            OutlinedTextField(
+                query, onQuery, Modifier.fillMaxWidth().focusRequester(search),
+                placeholder = { Text("Search sites or logins") },
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Rounded.Close, "Clear") } },
+                singleLine = true, shape = MaterialTheme.shapes.medium,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { list.firstOrNull()?.let(onOpen) }),
+            )
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected == SiteFilter.All, { onFilter(SiteFilter.All) }, { Text("All") })
+                FilterChip(selected == SiteFilter.Favorites, { onFilter(SiteFilter.Favorites) }, { Text("Favorites") })
+                if (prefs.breachAlerts) FilterChip(selected == SiteFilter.Alerts, { onFilter(SiteFilter.Alerts) },
+                    { Text("Alerts · ${alerts.size}") })
             }
-            if (didYouMean.isNotEmpty()) {
-                item { SectionTitle("Did you mean") }
-                items(didYouMean, key = { "s" + it.site + "\u001f" + it.user }) { SiteRow(it) { onOpen(it) } }
-            } else if (list.isEmpty()) {
-                item { EmptyState(if (all.isEmpty()) "No sites yet.\nTap \"Add site\" to start." else "Nothing found.") }
+            if (session.optionsUnavailable) Text("Favorites and dismissals couldn't be loaded.", color = MaterialTheme.colorScheme.error)
+            if (alerts.isNotEmpty() || selected == SiteFilter.Alerts) BreachSource(session)
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().imePadding(), state = listState,
+                verticalArrangement = Arrangement.spacedBy(if (prefs.compactRows) 3.dp else 8.dp)) {
+                if (suggestions.isNotEmpty()) item { SectionTitle("Did you mean") }
+                if (list.isEmpty() && suggestions.isEmpty()) item {
+                    EmptyState(when {
+                        q.isNotEmpty() -> "No matching sites"
+                        selected == SiteFilter.Favorites -> "Star a site to keep it here."
+                        selected == SiteFilter.Alerts -> "No pending matches in this offline list."
+                        else -> "Add your first site to get started."
+                    })
+                }
+                items(list.ifEmpty { suggestions }, key = { it.site + "\u001f" + it.user }) { r ->
+                    SiteRow(r, session, active == Screen.Detail(r.site, r.user), r in alerts) { onOpen(r) }
+                }
             }
-            items(list, key = { it.site + "\u001f" + it.user }) { SiteRow(it) { onOpen(it) } }
+            Button(onClick = onAdd, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).height(48.dp)) {
+                Icon(Icons.Rounded.Add, null)
+                Spacer(Modifier.width(6.dp))
+                Text("Add site")
+            }
         }
     }
 
@@ -124,17 +151,81 @@ fun ListScreen(app: AppState, session: Session, onOpen: (Rec) -> Unit, onAdd: ()
 }
 
 @Composable
-private fun SiteRow(r: Rec, onClick: () -> Unit) {
-    GlassCard(Modifier.clickable(onClick = onClick), padding = 14.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Avatar(r.site, 44.dp)
-            Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                Text(r.site, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                if (r.user.isNotEmpty()) Text(r.user, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun SiteRow(r: Rec, session: Session, selected: Boolean, alert: Boolean, onClick: () -> Unit) {
+    val compact = session.prefs.compactRows
+    val colors = MaterialTheme.colorScheme
+    Surface(onClick = onClick, shape = MaterialTheme.shapes.small,
+        color = if (selected) colors.primaryContainer else colors.surfaceContainer.copy(alpha = .85f),
+        border = if (selected) BorderStroke(1.dp, colors.primary) else null) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = if (compact) 7.dp else 13.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Avatar(r.site, if (compact) 32.dp else 42.dp)
+            Column(Modifier.weight(1f)) {
+                Text(r.site, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (r.user.isNotEmpty()) Text(if (session.prefs.hideLogins) "••••••" else r.user,
+                    style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Tag("v${r.version}", MaterialTheme.colorScheme.secondaryContainer)
-            Spacer(Modifier.width(6.dp))
-            Tag(modeLabel(r.mode), MaterialTheme.colorScheme.surfaceVariant)
+            if (session.favorite(r)) Icon(Icons.Rounded.Star, "Favorite", Modifier.size(18.dp), tint = colors.primary)
+            if (alert) Icon(Icons.Rounded.WarningAmber, "Possible site breach", Modifier.size(20.dp), tint = colors.error)
+            Tag("v${r.version}", colors.secondaryContainer)
+        }
+    }
+}
+
+@Composable
+fun Overview(session: Session, sites: List<Rec>, alerts: Set<Rec>, onOpen: (Rec) -> Unit, onAdd: () -> Unit) {
+    val recent = sites.filterNot { it in alerts }.sortedByDescending { it.since }.take(5)
+    LazyColumn(Modifier.fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            SectionTitle("Account · ${session.name}")
+            Text("Your vault", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for ((label, count) in listOf("Sites" to sites.size, "Favorites" to sites.count { session.favorite(it) },
+                    "Archived" to session.records.count { !it.current })) {
+                    GlassCard(Modifier.weight(1f), padding = 16.dp) {
+                        Text("$count", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                        Text(label, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+        if (alerts.isNotEmpty()) {
+            item {
+                SectionTitle("Review possible breaches")
+                BreachSource(session)
+            }
+            items(alerts.take(3)) { SiteRow(it, session, false, true) { onOpen(it) } }
+        }
+        if (sites.isEmpty()) {
+            item {
+                GlassCard {
+                    Text("Add a site and choose a password format. You can copy the result here whenever you need it.")
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = onAdd) { Text("Add your first site") }
+                }
+            }
+        } else {
+            if (recent.isNotEmpty()) item { SectionTitle("Recently updated") }
+            items(recent) { r ->
+                Surface(onClick = { onOpen(r) }, shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = .85f)) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Avatar(r.site, 36.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(r.site, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (!session.prefs.hideLogins && r.user.isNotEmpty()) r.user else modeLabel(r.mode),
+                                style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text(r.since, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Rounded.ChevronRight, "Open")
+                    }
+                }
+            }
         }
     }
 }
@@ -148,7 +239,7 @@ private fun AccountSwitcher(app: AppState, session: Session, sites: Int, onNewAc
             Modifier.clip(CircleShape).clickable { open = true }.padding(end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(session.name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(session.name, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Icon(Icons.Rounded.ArrowDropDown, "Switch account", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
             Text(" · $sites site${if (sites == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -316,6 +407,7 @@ fun ModePicker(mode: String, onChange: (String) -> Unit) {
 fun DetailScreen(session: Session, site: String, user: String, onBack: () -> Unit) {
     val history = session.records.filter { it.site == site && it.user == user }.sortedByDescending { it.version }
     val current = history.firstOrNull { it.current }
+    var archiveVersion by remember { mutableStateOf<Int?>(null) }
     var confirmRotate by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
     var deleteVersion by remember { mutableStateOf<Rec?>(null) }
@@ -346,9 +438,16 @@ fun DetailScreen(session: Session, site: String, user: String, onBack: () -> Uni
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = {},
+                title = { Text("Site details") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
-                actions = { IconButton(onClick = { confirmRemove = true }) { Icon(Icons.Rounded.Delete, "Remove") } },
+                actions = {
+                    val starred = session.favorite(current)
+                    IconButton(onClick = { saveChange { session.toggleChoice(SiteOptions.favorite(current)) } }) {
+                        Icon(if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            if (starred) "Remove favorite" else "Add favorite", tint = MaterialTheme.colorScheme.primary)
+                    }
+                    IconButton(onClick = { confirmRemove = true }) { Icon(Icons.Rounded.DeleteOutline, "Remove") }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
@@ -361,34 +460,47 @@ fun DetailScreen(session: Session, site: String, user: String, onBack: () -> Uni
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Avatar(site, 64.dp)
-                    Column(Modifier.padding(start = 16.dp)) {
+                    Column(Modifier.weight(1f).padding(start = 16.dp)) {
                         Text(site, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         if (user.isNotEmpty()) Text(user, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    if (user.isNotEmpty()) IconButton(onClick = {
+                        platform.copySecret(user, seconds)
+                        scope.launch { snackbar.showSnackbar("Login copied for $seconds s.") }
+                    }) { Icon(Icons.Rounded.ContentCopy, "Copy login") }
                 }
             }
             item { PasswordCard(session, current, highlight = true, onCopy = onCopy) }
+            if (session.prefs.breachAlerts && session.breaches.reports(site).isNotEmpty()) {
+                item { BreachNotices(session, current) { id -> saveChange { session.toggleChoice(id) } } }
+            }
             item {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = .55f),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.WarningAmber, null, tint = MaterialTheme.colorScheme.onErrorContainer)
-                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text("Data breach?", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onErrorContainer)
-                            Text("Get a brand new password, the old one is archived.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
-                        }
-                        FilledTonalButton(onClick = { confirmRotate = true }) { Text("v${current.version + 1}") }
-                    }
+                OutlinedButton(onClick = { confirmRotate = true }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.Autorenew, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Change password · v${current.version + 1}")
                 }
             }
             val old = history.filter { !it.current }
             if (old.isNotEmpty()) {
-                item { SectionTitle("Archive") }
-                items(old, key = { it.version }) { PasswordCard(session, it, highlight = false, onCopy = onCopy, onDelete = { deleteVersion = it }) }
+                item { SectionTitle("Password history · ${old.size}") }
+                items(old, key = { it.version }) { record ->
+                    if (archiveVersion == record.version) {
+                        TextButton(onClick = { archiveVersion = null }) { Text("Close v${record.version}") }
+                        PasswordCard(session, record, highlight = false, onCopy = onCopy, onDelete = { deleteVersion = record })
+                    } else {
+                        Surface(onClick = { archiveVersion = record.version }, shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.surfaceContainer) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("v${record.version} · ${modeLabel(record.mode)}", Modifier.weight(1f))
+                                Text(record.until, style = MaterialTheme.typography.bodySmall)
+                                Icon(Icons.Rounded.ExpandMore, "Open archived version")
+                            }
+                        }
+                    }
+                }
             }
+
         }
     }
 
@@ -450,6 +562,13 @@ fun DetailScreen(session: Session, site: String, user: String, onBack: () -> Uni
 private fun PasswordCard(session: Session, r: Rec, highlight: Boolean, onCopy: (String) -> Unit, onDelete: (() -> Unit)? = null) {
     var pw by remember(r) { mutableStateOf<String?>(null) }
     var revealed by remember(r) { mutableStateOf(false) }
+    val timeout = session.prefs.revealSeconds
+    LaunchedEffect(r, revealed, timeout) {
+        if (revealed && timeout > 0) {
+            kotlinx.coroutines.delay(timeout * 1000L)
+            revealed = false
+        }
+    }
     LaunchedEffect(r) { pw = withContext(Dispatchers.Default) { session.password(r) } }
 
     val border = if (highlight) Modifier.border(1.5.dp, BrandBrush, MaterialTheme.shapes.large) else Modifier

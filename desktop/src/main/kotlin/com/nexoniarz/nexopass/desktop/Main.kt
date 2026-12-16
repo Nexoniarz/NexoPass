@@ -1,15 +1,12 @@
 package com.nexoniarz.nexopass.desktop
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -50,7 +47,7 @@ import kotlin.concurrent.schedule
 fun main() = application {
     val platform = remember { DesktopPlatform() }
     val app = remember { AppState(platform, NexoPass.loadWords(platform.resource("eff_large_wordlist.txt"))) }
-    val state = rememberWindowState(size = DpSize(500.dp, 880.dp), position = WindowPosition(Alignment.Center))
+    val state = rememberWindowState(size = DpSize(1100.dp, 760.dp), position = WindowPosition(Alignment.Center))
     Window(
         onCloseRequest = ::exitApplication,
         title = "NexoPass",
@@ -58,11 +55,21 @@ fun main() = application {
         icon = painterResource("nexopass.png"),
         onPreviewKeyEvent = { e ->
             // Esc goes back, like the back gesture on the phone.
-            e.key == Key.Escape && e.type == KeyEventType.KeyDown && platform.back()
+            when {
+                e.type != KeyEventType.KeyDown -> false
+                e.key == Key.Escape -> platform.back()
+                e.isCtrlPressed && e.key == Key.L && app.appUnlocked && !app.needsAppSetup -> {
+                    app.lock()
+                    true
+                }
+                e.isCtrlPressed && e.key == Key.F -> platform.search()
+                e.isCtrlPressed && e.key == Key.N -> platform.addSite()
+                else -> false
+            }
         },
     ) {
         LaunchedEffect(Unit) {
-            window.minimumSize = Dimension(420, 640)
+            window.minimumSize = Dimension(380, 520)
             platform.window = window
         }
         val dark = when (platform.prefs.theme) {
@@ -73,10 +80,7 @@ fun main() = application {
         CompositionLocalProvider(LocalPlatform provides platform) {
             NexoTheme(dark) {
                 ParticleBackground(dark = dark, animated = platform.prefs.particles) {
-                    // Phone-sized column in the middle of a wide window.
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                        Box(Modifier.widthIn(max = 640.dp).fillMaxHeight()) { App(app) }
-                    }
+                    App(app)
                 }
             }
         }
@@ -97,6 +101,26 @@ class DesktopPlatform : Platform {
 
     var window: Frame? = null
     private var onBack: (() -> Unit)? = null
+
+    private var searchAction: (() -> Unit)? = null
+    private var addAction: (() -> Unit)? = null
+
+    fun search() = searchAction?.invoke() != null
+    fun addSite() = addAction?.invoke() != null
+
+    @Composable
+    override fun VaultShortcuts(onSearch: () -> Unit, onAdd: () -> Unit) {
+        val currentSearch by rememberUpdatedState(onSearch)
+        val add by rememberUpdatedState(onAdd)
+        DisposableEffect(Unit) {
+            searchAction = { currentSearch() }
+            addAction = { add() }
+            onDispose {
+                searchAction = null
+                addAction = null
+            }
+        }
+    }
 
     fun back(): Boolean {
         val b = onBack ?: return false

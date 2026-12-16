@@ -12,11 +12,27 @@ When you change a password, rotate the entry in NexoPass and set the new passwor
 
 Each NexoPass account has its own master password and encrypted site list. One app unlock opens all your accounts on that device. Keep your masters somewhere safe. If you run out of unlock attempts, you’ll need them to regain access.
 
+## Finding a login
+
+Search by site, login or a pasted URL. Use the star in a site's details to put it in **Favorites**. On a wide screen, the list stays on the left while you work on the right. You can turn off two panes, mask login names, sort by date or fit more rows on screen in Settings.
+
+On a PC, **Ctrl+F** focuses search, **Ctrl+N** adds a site, **Ctrl+L** locks the vault and **Esc** goes back. Revealed passwords hide after 15 seconds by default. You can adjust that timer separately from clipboard clearing.
+
+## What an alert means
+
+NexoPass compares short site names with an offline snapshot of [Have I Been Pwned](https://haveibeenpwned.com/) reports involving passwords. No site names, passwords or logins are sent for matching. Opening the source link launches your browser.
+
+An alert means the reported breach date is on or after the date of your saved version, or the version date is unknown. Different domains can share a short name. Check the domain in the alert before acting. This cannot tell whether your specific password leaked, and an empty list doesn't guarantee that a site is safe.
+
+Choose **Dismiss this match** to hide a false positive for that login and version. Open **View older or dismissed reports** to restore it. A later incident can still appear. Older incidents are available in the site's history.
+
+The snapshot changes with app updates. Maintainers can refresh it by saving the [public catalogue](https://haveibeenpwned.com/api/v3/breaches) and running `python3 tools/update-breaches.py breaches.json`. The [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) data is filtered to the latest eligible incident per domain.
+
 ## Updating or moving devices
 
 Install the update over your current copy. On Android, use a newer APK signed with the same key. If Android rejects the update, keep the installed app and export your data before troubleshooting. Uninstalling or clearing app data can erase your local copy.
 
-Before updating, export each account separately. To move to another device, create an account with the same master and import its encrypted file. The export includes site details and version history. App settings and device unlock methods stay on the original device.
+Before updating, export each account separately. To move to another device, create an account with the same master and import its encrypted file. The export includes site details and version history. App settings, favorites, dismissed alerts and device unlock methods stay on the original device. Favorites and dismissals are encrypted separately in each account folder.
 
 ## Download
 
@@ -51,7 +67,7 @@ shared/     code both apps compile
   src/.../core/   passwords, vault, export (no UI)
   src/.../app/    app state and the platform interface
   src/.../ui/     Compose UI: every screen
-  resources/      word list, license
+  resources/      word list, breach index, version and license
 android/    Android app: Keystore unlock, biometrics, file pickers
 desktop/    Linux/Windows app (Compose Multiplatform): script-compatible storage
 ```
