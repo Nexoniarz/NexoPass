@@ -150,6 +150,14 @@ TEST(vault_damage) {
   CHECK_EQ(text(read_file(file).value()), "garbage");
 }
 
+TEST(directories_are_private) {
+#ifndef _WIN32
+  const TempDir dir;
+  write_file(dir.path / "a/b/file", view("x"));
+  for (const char *d : {"a", "a/b"}) CHECK(fs::status(dir.path / d).permissions() == fs::perms::owner_all);
+#endif
+}
+
 TEST(merge_and_parse) {
   const Record r{"example", "work", 1, "words", "2026-12-01", ""};
   CHECK(merge_records({r}, {r}) == Records{r});

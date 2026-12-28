@@ -101,11 +101,15 @@ void publish(const fs::path &from, const fs::path &to, bool replace) {
 
 #endif
 
+/// Every directory that is missing gets created for the user alone, not only
+/// the last one: the names in between are account names.
 void make_dirs(const fs::path &dir) {
   if (dir.empty() || fs::is_directory(dir)) return;
+#ifdef _WIN32
   fs::create_directories(dir);
-#ifndef _WIN32
-  chmod(dir.c_str(), kPrivateDir);
+#else
+  make_dirs(dir.parent_path());
+  if (mkdir(dir.c_str(), kPrivateDir) != 0 && errno != EEXIST) fail("Could not create a directory");
 #endif
 }
 
