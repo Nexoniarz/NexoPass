@@ -9,7 +9,8 @@
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
   <!-- No backups: the site list stays on the phone, exports are encrypted. -->
-  <application android:label="NexoPass" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
+  <!-- memtagMode: phones with MTE stop the app at the first wrong memory access. Others ignore it. -->
+  <application android:memtagMode="sync" android:label="NexoPass" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
       android:theme="@style/Theme.NexoPass" android:supportsRtl="true" android:extractNativeLibs="false"
       android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules"
       android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="true" android:debuggable="@DEBUGGABLE@">
