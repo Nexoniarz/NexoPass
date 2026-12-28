@@ -5,6 +5,8 @@
 // every user's passwords change: never "fix" a test by editing the values.
 #include "test.h"
 
+#include <random>
+
 #include "core/breaches.h"
 #include "core/lowercase.h"
 #include "core/openpgp.h"
@@ -174,6 +176,44 @@ TEST(merge_and_parse) {
   CHECK(parse_records(records_text(m)) == m);
   CHECK(parse_records("nonsense\nBad.Site\x1f\x1f" "1\x1fwords\x1f\x1f\nok\x1f\x1f" "99999999999\x1fwords\x1f\x1f\n").empty());
   CHECK_EQ(similar_sites("discrod", "", {{"discord", "", 1, "words", "", ""}}).size(), 1u);
+}
+
+/// Answers from the network, broken in every way: an error is fine, a crash or
+/// a password called safe because of a cut answer is not.
+TEST(breach_answers_survive_garbage) {
+  constexpr int kRounds = 20'000;
+  const std::string suffix(35, 'A');
+  const std::string range = "0018A45C4D1DEF81644B54AB7F969B88D65:10\r\n" + suffix + ":3\r\n011053FD0102E94D6AE2F8B83D76FAF94F6:0\r\n";
+  const std::string json = R"([{"Domain":"a.com","BreachDate":"2024-01-02","IsVerified":true,"DataClasses":["Passwords"]}])";
+  const std::string tsv = "2026-01-01\na.com\t2024-01-02\n";
+  std::mt19937 random(1);  // always the same, so that a failure comes back
+  const auto pick = [&](std::size_t n) { return static_cast<std::size_t>(random() % n); };
+  for (int i = 0; i < kRounds; i++) {
+    for (const std::string *good : {&range, &json, &tsv}) {
+      std::string s = *good;
+      for (std::size_t n = 1 + pick(4); n > 0 && !s.empty(); n--) {
+        const std::size_t at = pick(s.size());
+        switch (pick(4)) {
+          case 0: s[at] = static_cast<char>(random()); break;
+          case 1: s.erase(at, 1 + pick(20)); break;
+          case 2: s.insert(at, s.substr(pick(s.size()), 30)); break;
+          default: s.resize(at); break;
+        }
+      }
+      try {
+        if (good == &range) CHECK(count_in_range(s, suffix) >= 0);
+        else if (good == &json) (void)catalogue_to_tsv(s, "2026-01-01", 1);
+        else (void)BreachIndex(s);
+      } catch (const std::runtime_error &) {
+      }
+    }
+  }
+  CHECK_EQ(count_in_range(range, suffix), 3);
+  CHECK_EQ(count_in_range(range, "011053FD0102E94D6AE2F8B83D76FAF94F6"), 0);
+  CHECK_THROWS(std::runtime_error, count_in_range("", suffix));
+  CHECK_THROWS(std::runtime_error, count_in_range("<html>", suffix));
+  CHECK_THROWS(std::runtime_error, count_in_range(suffix + ":-1", suffix));
+  CHECK_THROWS(std::runtime_error, count_in_range(suffix.substr(0, 20) + ":3", suffix));  // cut in the middle
 }
 
 TEST(options) {

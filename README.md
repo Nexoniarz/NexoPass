@@ -2,7 +2,7 @@
 
 # NexoPass
 
-NexoPass is a password generator that works offline for Android, Linux and Windows, made by **Nexoniarz**. On Linux you can also use it from the terminal with `nexopass`.
+NexoPass is a password generator for Android, Linux and Windows, made by **Nexoniarz**. It works offline and uses the network only to check for breaches. On Linux you can also use it from the terminal with `nexopass`.
 
 ## How it works
 
@@ -11,6 +11,14 @@ Say you have two GitHub accounts. Add GitHub twice, once for each login. Choose 
 When you change a password, rotate the entry in NexoPass and set the new password on the website. You can still find the previous version in the archive.
 
 Each NexoPass account has its own master password and encrypted site list. One app unlock opens all your accounts on that device. Keep your masters somewhere safe. If you run out of unlock attempts, you’ll need them to regain access.
+
+## The app password and the TPM
+
+On a PC you unlock NexoPass with an app password. If the computer has a TPM 2.0 chip, the saved masters are also locked to that chip, so copied files can't be opened anywhere else. The app shows on its first page whether the TPM is on. On Linux your user needs access to `/dev/tpmrm0`, usually through the group `tss`; without it, only the app password protects the masters.
+
+**WRITE YOUR MASTERS DOWN ON PAPER. IF THE TPM IS CLEARED OR THE MAINBOARD IS REPLACED, THE APP CAN'T OPEN THE SAVED MASTERS ANYMORE. THE ONLY WAY BACK IS TO TYPE THE MASTER AGAIN.**
+
+A BIOS update doesn't lock you out: the key isn't bound to PCRs, the TPM's record of the BIOS and the boot.
 
 ## Finding a login
 
@@ -22,9 +30,9 @@ On a PC, **Ctrl+F** focuses search, **Ctrl+N** adds a site, **Ctrl+L** locks the
 
 Once a day NexoPass downloads the public list of breaches from [Have I Been Pwned](https://haveibeenpwned.com/) and compares it with your sites on your device. Your site names and logins are never sent. You can turn the download off in Settings; a list that comes with the app is used then.
 
-**Check if this password leaked** in a site's details asks [Pwned Passwords](https://haveibeenpwned.com/Passwords) about that exact password. Only the first 5 characters of its SHA-1 hash are sent, and only when you tap it.
+**Check if this password leaked** in a site's details asks [Pwned Passwords](https://haveibeenpwned.com/Passwords) about that exact password. Only the first 5 of the 40 characters of its SHA-1 hash are sent, only when you ask for it, and the comparison happens on your device. Masters are never checked. NexoPass passwords are random and different for each site, so a hit practically means that this site leaked it: make a new version. No hit is no proof that it never leaked, and without a connection the app says that nothing was checked.
 
-An alert means the reported breach date is on or after the date of your saved version, or the version date is unknown. Different domains can share a short name. Check the domain in the alert before acting. This cannot tell whether your specific password leaked, and an empty list doesn't guarantee that a site is safe.
+An alert means the reported breach date is on or after the date of your saved version, or the version date is unknown. Different domains can share a short name. Check the domain in the alert before acting. The alert alone cannot tell whether your specific password leaked, and an empty list doesn't guarantee that a site is safe.
 
 Choose **Dismiss this match** to hide a false positive for that login and version. Open **View older or dismissed reports** to restore it. A later incident can still appear. Older incidents are available in the site's history.
 
@@ -48,15 +56,15 @@ Grab the files from [Releases](../../releases):
 | Fedora/openSUSE | `nexopass-gui-<version>.x86_64.rpm` |
 | NixOS | see [nexoniarz-config-nixos](https://github.com/Nexoniarz/nexoniarz-config-nixos) |
 
-The PC versions bring their own Java runtime: nothing else to install.
+The PC files up to 26.12.02 are the older Java version of the app. The current one is built from source for now, see [Build](#build).
 
 ## The PC app and the `nexopass` command
 
-On Linux the window and the command use the same files, so accounts, site lists and the app password are shared:
+On Linux the window and the command use the same files, so accounts, site lists and settings are shared. The app password is the window's own; the command asks for the master:
 
 ```
 ~/.local/share/nexopass/accounts/<name>/vault.gpg   site list
-~/.local/share/nexopass/keyring.gpg + keyring.meta  app password
+~/.local/share/nexopass/keyring.nxk                 masters, locked with the app password (and TPM)
 ~/.config/nexopass/config                           settings
 ```
 
@@ -65,22 +73,31 @@ On Windows the same layout lives in `%APPDATA%\NexoPass`.
 ## Project layout
 
 ```
-shared/     code both apps compile
-  src/.../core/   passwords, vault, export (no UI)
-  src/.../app/    app state and the platform interface
-  src/.../ui/     Compose UI: every screen
-  resources/      word list, breach index, version and license
-android/    Android app: Keystore unlock, biometrics, file pickers
-desktop/    Linux/Windows app (Compose Multiplatform): script-compatible storage
+src/        the PC app: C++, window made with NTK
+  core/       passwords, vaults, app password, breaches
+  platform/   TPM 2.0, HTTPS
+  app/        what is unlocked, and the window
+tests/      tests of the PC app
+po/         translations
+android/    the Android app (Kotlin)
+shared/     its core and screens, and the word list, breach list and version for all
+desktop/    the older Java PC app, for Windows until the new one is ready there
 ```
 
 ## Build
 
 ```
+cmake -B build -G Ninja -DCMAKE_PREFIX_PATH="path/to/botan;path/to/ntk"
+cmake --build build                         # build/nexopass-gui
+ctest --test-dir build -j8                  # passwords must match the script
+```
+
+You need a C++20 compiler, CMake, gettext, zlib, Botan 3, libcurl and a current [NTK](https://github.com/Nexoniarz/novatoolkit). `-DNEXOPASS_GUI=OFF` leaves out the window and NTK, `-DNEXOPASS_SANITIZE=ON` adds AddressSanitizer and UBSan. The TPM tests use `swtpm`, never the computer's own chip.
+
+```
 ./gradlew :android:assembleRelease          # APK
-./gradlew :desktop:run                      # run the PC app
-./gradlew :desktop:packageDeb               # or packageRpm, packageMsi (on Windows)
-./gradlew :desktop:test                     # passwords must match the script
+./gradlew :desktop:packageMsi               # the older PC app, on Windows
+./gradlew :desktop:test
 ```
 
 ## Releases
@@ -91,7 +108,7 @@ Push a matching tag such as `v26.12.01` to publish through GitHub Actions. The w
 
 ## Compatibility
 
-`shared/src/.../core/Core.kt` must stay byte-for-byte compatible with the script: same Argon2id parameters, salts, word list (EFF Large Wordlist, checked by SHA-256), site-name rules and password layout. `CompatibilityTest` holds values produced by the script; changing any of them changes every password.
+`src/core/passwords.cc` and `shared/src/.../core/Core.kt` must stay byte-for-byte compatible with the script: same Argon2id parameters, salts, word list (EFF Large Wordlist, checked by SHA-256), site-name rules and password layout. `tests/test_core.cc` and `CompatibilityTest` hold values produced by the script; changing any of them changes every password.
 
 ## License
 

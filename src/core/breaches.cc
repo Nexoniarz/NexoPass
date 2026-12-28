@@ -121,13 +121,18 @@ long count_in_range(std::string_view answer, std::string_view suffix) {
   long found = 0;
   each_line(answer, [&](std::string_view line) {
     if (line.empty()) return;
-    const auto colon = line.find(':');
-    long n = 0;
-    if (colon == line.npos || std::from_chars(line.data() + colon + 1, line.data() + line.size(), n).ec != std::errc{}) {
+    constexpr std::size_t kSuffix = 35;  // 40 digits of SHA-1 without the 5 that were sent
+    const auto name = line.substr(0, kSuffix);
+    long n = -1;
+    const char *const end = line.data() + line.size();
+    const bool good = line.size() > kSuffix + 1 && line[kSuffix] == ':' &&
+                      std::ranges::all_of(name, [](char c) { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F'); });
+    // Anything odd counts as "not checked", never as "not found".
+    if (!good || std::from_chars(line.data() + kSuffix + 1, end, n) != std::from_chars_result{end, std::errc{}} || n < 0) {
       throw std::runtime_error("Unexpected answer from Pwned Passwords");
     }
     any = true;
-    if (line.substr(0, colon) == suffix) found = n;  // 0 is padding that hides the size
+    if (name == suffix) found = n;  // 0 is padding that hides the size
   });
   if (!any) throw std::runtime_error("Unexpected answer from Pwned Passwords");
   return found;

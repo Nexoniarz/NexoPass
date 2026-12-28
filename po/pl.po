@@ -70,11 +70,14 @@ msgstr "Powiązane z TPM tego komputera. Skopiowanych plików nie da się otworz
 msgid "The TPM will be used the next time you unlock."
 msgstr "TPM zostanie użyty przy następnym odblokowaniu."
 
-msgid "This computer has a TPM, but your user may not use it. On Linux, join the group \"tss\". Until then only the password protects the masters."
-msgstr "Ten komputer ma TPM, ale Twój użytkownik nie ma do niego dostępu. Na Linuksie dołącz do grupy „tss”. Do tego czasu mastery chroni tylko hasło."
+msgid "This computer has a TPM, but your user may not use it. On Linux, join the group \"tss\"."
+msgstr "Ten komputer ma TPM, ale Twój użytkownik nie ma do niego dostępu. Na Linuksie dołącz do grupy „tss”."
 
-msgid "No TPM 2.0 found. Only the password protects the masters."
-msgstr "Nie znaleziono TPM 2.0. Mastery chroni tylko hasło."
+msgid "No TPM 2.0 found on this computer."
+msgstr "Nie znaleziono TPM 2.0 w tym komputerze."
+
+msgid "Cancel"
+msgstr "Anuluj"
 
 #, c-format
 msgid "That didn't work: %s"
@@ -220,9 +223,6 @@ msgstr "Słowa kontrolne: %s\n\nKażde urządzenie pokazuje te same dwa słowa d
 msgid "Create account"
 msgstr "Utwórz konto"
 
-msgid "Cancel"
-msgstr "Anuluj"
-
 msgid "New account…"
 msgstr "Nowe konto…"
 
@@ -287,6 +287,15 @@ msgstr "Sprawdź te strony: wyciekły z nich hasła, odkąd masz zapisane swoje.
 #, c-format
 msgid "Have I Been Pwned, list from %s"
 msgstr "Have I Been Pwned, lista z %s"
+
+msgid "TPM: on"
+msgstr "TPM: działa"
+
+msgid "TPM: off, only the password protects the masters"
+msgstr "TPM: nie działa, mastery chroni tylko hasło"
+
+msgid "Keep your masters on paper: after clearing the TPM or changing the mainboard, only they open the app."
+msgstr "Trzymaj mastery na kartce: po wyczyszczeniu TPM albo wymianie płyty głównej tylko one otworzą aplikację."
 
 msgid "Copy password"
 msgstr "Kopiuj hasło"
@@ -385,11 +394,11 @@ msgstr "Sprawdzam…"
 msgid "Could not reach Have I Been Pwned. Nothing was checked."
 msgstr "Brak połączenia z Have I Been Pwned. Nic nie sprawdzono."
 
-msgid "This password is in no known leak."
-msgstr "Tego hasła nie ma w znanych wyciekach."
+msgid "This password is in no known leak. That is no proof that it never leaked."
+msgstr "Tego hasła nie ma w znanych wyciekach. To nie dowód, że nigdy nie wyciekło."
 
-msgid "This password is in known leaks. Change it on the site now."
-msgstr "To hasło jest w znanych wyciekach. Zmień je teraz na stronie."
+msgid "This password is in known leaks, most likely from this site. Make a new version and set it on the site now."
+msgstr "To hasło jest w znanych wyciekach, najpewniej z tej strony. Utwórz nową wersję i ustaw ją teraz na stronie."
 
 msgid "Add a site"
 msgstr "Dodaj stronę"

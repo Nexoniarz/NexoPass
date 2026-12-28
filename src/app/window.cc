@@ -168,8 +168,8 @@ std::string hardware_text(HardwareState s, bool used) {
   if (used) return n_tr("Locked to this computer's TPM. Copied files can't be opened elsewhere.");
   switch (s) {
     case HardwareState::Ready: return n_tr("The TPM will be used the next time you unlock.");
-    case HardwareState::NoAccess: return n_tr("This computer has a TPM, but your user may not use it. On Linux, join the group \"tss\". Until then only the password protects the masters.");
-    case HardwareState::Missing: return n_tr("No TPM 2.0 found. Only the password protects the masters.");
+    case HardwareState::NoAccess: return n_tr("This computer has a TPM, but your user may not use it. On Linux, join the group \"tss\".");
+    case HardwareState::Missing: return n_tr("No TPM 2.0 found on this computer.");
   }
   return "";
 }
@@ -636,7 +636,18 @@ void MainWindow::overview() {
     }
     new Text(n_trf(n_tr("Have I Been Pwned, list from %s"), state_.breaches().updated().c_str()), RELIEF_TYPE_CAPTION, RELIEF_TEXT_MUTED);
     card->end();
+    protection();
   });
+}
+
+/// Whether the TPM guards the masters is said here, not left to be guessed.
+void MainWindow::protection() {
+  const bool on = state_.uses_hardware();
+  auto *card = new Stack(true);
+  new Text(on ? n_tr("TPM: on") : n_tr("TPM: off, only the password protects the masters"), RELIEF_TYPE_STRONG, on ? RELIEF_TEXT : RELIEF_TEXT_DANGER);
+  new Text(hardware_text(state_.hardware(), on), RELIEF_TYPE_LABEL, RELIEF_TEXT_SECONDARY);
+  if (on) new Text(n_tr("Keep your masters on paper: after clearing the TPM or changing the mainboard, only they open the app."), RELIEF_TYPE_LABEL, RELIEF_TEXT_SECONDARY);
+  card->end();
 }
 
 namespace {
@@ -836,8 +847,8 @@ void MainWindow::check_leak(const Record &r, Text *answer) {
       },
       [this, answer](Answer a) {
         if (a.count < 0) answer->set(n_tr("Could not reach Have I Been Pwned. Nothing was checked."), RELIEF_TEXT_DANGER);
-        else if (a.count == 0) answer->set(n_tr("This password is in no known leak."), RELIEF_TEXT);
-        else answer->set(n_tr("This password is in known leaks. Change it on the site now."), RELIEF_TEXT_DANGER);
+        else if (a.count == 0) answer->set(n_tr("This password is in no known leak. That is no proof that it never leaked."), RELIEF_TEXT);
+        else answer->set(n_tr("This password is in known leaks, most likely from this site. Make a new version and set it on the site now."), RELIEF_TEXT_DANGER);
         if (content_) content_->arrange();
       },
       answer);
@@ -996,7 +1007,7 @@ void MainWindow::account_settings(Stack *parent) {
 
 void MainWindow::security_settings(Stack *parent) {
   const Section section(parent, n_tr("App password"));
-  new Text(hardware_text(state_.hardware(), state_.uses_hardware()), RELIEF_TYPE_LABEL, state_.uses_hardware() ? RELIEF_TEXT : RELIEF_TEXT_SECONDARY);
+  protection();
   button(n_tr("Change the app password…"), [this] {
     confirm(n_tr("Your app password now:"), [this] { new_password_page(); });
   });

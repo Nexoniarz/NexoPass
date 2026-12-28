@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-# NexoPass in C++ with NovaToolkit (NTK).
+# NexoPass for the PC. The window is made with NovaToolkit (NTK).
 cmake_minimum_required(VERSION 3.20)
-file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../shared/resources/nexopass-version.txt NEXOPASS_VERSION LIMIT_COUNT 1)
+file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/shared/resources/nexopass-version.txt NEXOPASS_VERSION LIMIT_COUNT 1)
 project(NexoPass VERSION ${NEXOPASS_VERSION} LANGUAGES CXX)
 
 option(NEXOPASS_GUI "Build the window (needs NTK)" ON)
@@ -11,7 +11,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-set(RESOURCES ${CMAKE_CURRENT_SOURCE_DIR}/../shared/resources)
+set(RESOURCES ${CMAKE_CURRENT_SOURCE_DIR}/shared/resources)
 
 if(MSVC)
   add_compile_options(/W4 /WX /utf-8)
@@ -49,7 +49,7 @@ target_link_libraries(nexopass-tests PRIVATE nexopass-core)
 file(STRINGS tests/java-lowercase.sha256 JAVA_LOWERCASE LIMIT_COUNT 1)
 target_compile_definitions(nexopass-tests PRIVATE NEXOPASS_RESOURCES="${RESOURCES}" JAVA_LOWERCASE_SHA256="${JAVA_LOWERCASE}")
 # In groups, so that ctest -j runs the slow Argon2 tests side by side.
-foreach(group passwords_ modes site_ lowercase_ master_ openpgp_ vault_two_ vault_damage merge_ options breaches keyring_password keyring_two_ keyring_is_ keyring_moves_ old_ keyring_damage_ state_first_ state_recovers_ state_old_ state_names_)
+foreach(group passwords_ modes site_ lowercase_ master_ openpgp_ vault_two_ vault_damage merge_ options breaches breach_answers_ keyring_password keyring_two_ keyring_is_ keyring_moves_ old_ keyring_damage_ state_first_ state_recovers_ state_old_ state_names_)
   add_test(NAME ${group} COMMAND nexopass-tests ${group})
 endforeach()
 find_program(SWTPM swtpm)

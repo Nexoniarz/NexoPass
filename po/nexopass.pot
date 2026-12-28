@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: NexoPass\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 20:27+0100\n"
+"POT-Creation-Date: 2026-12-28 20:38+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -79,10 +79,10 @@ msgstr ""
 
 msgid ""
 "This computer has a TPM, but your user may not use it. On Linux, join the "
-"group \"tss\". Until then only the password protects the masters."
+"group \"tss\"."
 msgstr ""
 
-msgid "No TPM 2.0 found. Only the password protects the masters."
+msgid "No TPM 2.0 found on this computer."
 msgstr ""
 
 msgid "Cancel"
@@ -308,6 +308,17 @@ msgstr ""
 msgid "Have I Been Pwned, list from %s"
 msgstr ""
 
+msgid "TPM: on"
+msgstr ""
+
+msgid "TPM: off, only the password protects the masters"
+msgstr ""
+
+msgid ""
+"Keep your masters on paper: after clearing the TPM or changing the "
+"mainboard, only they open the app."
+msgstr ""
+
 msgid "Copy password"
 msgstr ""
 
@@ -411,10 +422,13 @@ msgstr ""
 msgid "Could not reach Have I Been Pwned. Nothing was checked."
 msgstr ""
 
-msgid "This password is in no known leak."
+msgid ""
+"This password is in no known leak. That is no proof that it never leaked."
 msgstr ""
 
-msgid "This password is in known leaks. Change it on the site now."
+msgid ""
+"This password is in known leaks, most likely from this site. Make a new "
+"version and set it on the site now."
 msgstr ""
 
 msgid "Add a site"

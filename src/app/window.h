@@ -43,6 +43,7 @@ class MainWindow : public N_Double_Window {
   void main_page();
   void refresh_list();
   void overview();
+  void protection();
   void detail(const Record &r);
   void add_page();
   void settings_page();
