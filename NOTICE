@@ -3,10 +3,9 @@ Copyright 2026 Nexoniarz
 
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
-Includes the EFF Large Wordlist (CC BY 3.0 US, Electronic Frontier Foundation)
-and Bouncy Castle (MIT License).
+Includes the EFF Large Wordlist (CC BY 3.0 US, Electronic Frontier Foundation).
 
-The PC app also uses NovaToolkit (LGPL with a static linking exception), Botan
+Uses NovaToolkit (LGPL with a static linking exception), Botan
 (BSD-2-Clause), nlohmann/json (MIT License, see third_party/nlohmann), zlib
 (zlib License) and libcurl (curl License).
 

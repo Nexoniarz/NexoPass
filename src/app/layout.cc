@@ -10,7 +10,7 @@
 namespace nexopass {
 
 namespace {
-constexpr int kGap = 12, kPlanePadding = 18, kPagePadding = 20;
+constexpr int kGap = 12, kPlanePadding = 18;
 }
 
 Text::Text(const std::string &text, Relief_Type type, Relief_Role role) : N_Box(0, 0, 10, 10) {
@@ -23,6 +23,7 @@ Text::Text(const std::string &text, Relief_Type type, Relief_Role role) : N_Box(
 }
 
 void Text::set(const std::string &text, Relief_Role role) {
+  text_ = text;
   copy_label(text.c_str());
   labelcolor(N_Relief::color(role));
   redraw_label();
@@ -30,6 +31,23 @@ void Text::set(const std::string &text, Relief_Role role) {
 
 int Text::height_for(int width) {
   n_font(labelfont(), labelsize());
+  if (break_anywhere_) {
+    std::string lines, line;
+    for (std::size_t i = 0; i < text_.size();) {
+      std::size_t next = i + 1;
+      while (next < text_.size() && (static_cast<unsigned char>(text_[next]) & 0xC0) == 0x80) next++;  // the rest of a UTF-8 character
+      const std::string letter = text_.substr(i, next - i);
+      if (!line.empty() && n_width((line + letter).c_str()) > width) {
+        const std::size_t dash = line.rfind('-');
+        const std::size_t end = dash == std::string::npos ? line.size() : dash + 1;
+        (lines += line.substr(0, end)) += '\n';
+        line.erase(0, end);
+      }
+      line += letter;
+      i = next;
+    }
+    copy_label((lines + line).c_str());
+  }
   int w = width, h = 0;
   n_measure(label(), w, h, 0);
   return h + 2;
@@ -50,7 +68,10 @@ std::string literal(const std::string &text, bool button) {
   return out;
 }
 
-Stack::Stack(bool plane) : N_Card(0, 0, 10, 10), plane_(plane), gap_(kGap) { resizable(nullptr); }
+Stack::Stack(bool plane) : N_Card(0, 0, 10, 10), plane_(plane), gap_(kGap) {
+  resizable(nullptr);
+  if (!plane_) color(N_Relief::color(RELIEF_GROUND));  // the round corners of the cards in it show this
+}
 
 int Stack::arrange(int left, int top, int width, int side, int above) {
   const int pad = (plane_ ? kPlanePadding : 0) + side;
@@ -95,7 +116,7 @@ Page::Page(int max_width) : N_Scroll(0, 0, 10, 10), max_width_(max_width) {
 void Page::arrange() {
   // The stack starts at the very corner, its margins inside: N_Scroll counts
   // from the first pixel of its child, and would take a margin for scrolling.
-  const int room = std::max(w() - Ntk::scrollbar_size(), 4 * kPagePadding);
+  const int room = std::max(w(), 4 * kPagePadding);
   const int side = std::max(kPagePadding, (room - max_width_) / 2);
   const int scrolled = std::max(0, y() - stack_->y());
   const int height = stack_->arrange(x(), y() - scrolled, room, side, kPagePadding);

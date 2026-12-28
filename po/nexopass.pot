@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: NexoPass\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 20:38+0100\n"
+"POT-Creation-Date: 2026-12-28 20:56+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -71,6 +71,12 @@ msgstr ""
 msgid "The passwords are different."
 msgstr ""
 
+msgid "Copied files can't be opened on another device."
+msgstr ""
+
+msgid "The phone's key store failed."
+msgstr ""
+
 msgid "Locked to this computer's TPM. Copied files can't be opened elsewhere."
 msgstr ""
 
@@ -111,7 +117,17 @@ msgstr ""
 msgid "Forgot it? Use a master"
 msgstr ""
 
-msgid "Your old PIN opens NexoPass one last time. Then you choose a password."
+msgid ""
+"Your old PIN or pattern opens NexoPass one last time. Then you choose a "
+"password."
+msgstr ""
+
+msgid ""
+"Type the pattern as digits. The dots are 1 2 3 on top, 4 5 6 and 7 8 9 at "
+"the bottom."
+msgstr ""
+
+msgid "Pattern"
 msgstr ""
 
 msgid "PIN"
@@ -144,8 +160,8 @@ msgid "The account \"%s\" needs its master once."
 msgstr ""
 
 msgid ""
-"NexoPass now unlocks with a password, not a PIN. Enter your master, then "
-"choose a password."
+"NexoPass now unlocks only with a password. Enter your master, then choose a "
+"password."
 msgstr ""
 
 msgid "Enter the master of an account, then choose an app password."
@@ -169,7 +185,7 @@ msgstr ""
 msgid "Lock"
 msgstr ""
 
-msgid "Choose an app password. It opens all your accounts on this computer."
+msgid "Choose an app password. It opens all your accounts on this device."
 msgstr ""
 
 msgid "New app password"
@@ -181,7 +197,7 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-msgid "Keep your master as well: without it a new computer can't be set up."
+msgid "Keep your master as well: without it a new device can't be set up."
 msgstr ""
 
 msgid "Welcome. Create your first account."
@@ -308,10 +324,21 @@ msgstr ""
 msgid "Have I Been Pwned, list from %s"
 msgstr ""
 
+msgid "Secure hardware: on"
+msgstr ""
+
+msgid "Secure hardware: off, only the password protects the masters"
+msgstr ""
+
 msgid "TPM: on"
 msgstr ""
 
 msgid "TPM: off, only the password protects the masters"
+msgstr ""
+
+msgid ""
+"Keep your masters on paper: after a reset of the phone, only they open the "
+"app."
 msgstr ""
 
 msgid ""
@@ -521,12 +548,12 @@ msgstr ""
 msgid "New name of the account:"
 msgstr ""
 
-msgid "Remove this account from the computer…"
+msgid "Remove this account from the device…"
 msgstr ""
 
 #, c-format
 msgid ""
-"Remove \"%s\" with its site list from this computer? Export it first if you "
+"Remove \"%s\" with its site list from this device? Export it first if you "
 "have no other copy."
 msgstr ""
 

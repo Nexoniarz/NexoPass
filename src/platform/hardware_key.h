@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Nexoniarz
 //
-// A secret that only this device can open: the TPM on a PC.
+// A secret that only this device can open: the TPM on a PC, the key store on
+// a phone.
 #pragma once
 
 #include "core/crypto.h"
 
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 
 namespace nexopass {
@@ -21,9 +23,16 @@ class HardwareKey {
   virtual Bytes seal(View secret) = 0;
   /// Throws std::runtime_error: on another device, or after the chip was cleared.
   virtual Secret unseal(View blob) = 0;
+  /// False when the "chip" is only software.
+  virtual bool in_hardware() const { return true; }
+
+  // The Kotlin phone app kept a layer of its unlock (quick.bin) in the key store.
+  virtual std::string old_method() const { return ""; }
+  virtual Secret unseal_old(View) { throw std::runtime_error("No old unlock here"); }
+  virtual void forget_old() {}
 };
 
-enum HardwareKind : std::uint8_t { kNoHardware = 0, kTpm2 = 1 };
+enum HardwareKind : std::uint8_t { kNoHardware = 0, kTpm2 = 1, kAndroidKeystore = 2 };
 
 enum class HardwareState { Ready, NoAccess, Missing };
 struct Hardware {

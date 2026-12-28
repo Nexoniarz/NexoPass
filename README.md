@@ -14,9 +14,11 @@ Each NexoPass account has its own master password and encrypted site list. One a
 
 ## The app password and the TPM
 
-On a PC you unlock NexoPass with an app password. If the computer has a TPM 2.0 chip, the saved masters are also locked to that chip, so copied files can't be opened anywhere else. The app shows on its first page whether the TPM is on. On Linux your user needs access to `/dev/tpmrm0`, usually through the group `tss`; without it, only the app password protects the masters.
+You unlock NexoPass with an app password. If the computer has a TPM 2.0 chip, the saved masters are also locked to that chip, so copied files can't be opened anywhere else. The app shows on its first page whether the TPM is on. On Linux your user needs access to `/dev/tpmrm0`, usually through the group `tss`; without it, only the app password protects the masters.
 
-**WRITE YOUR MASTERS DOWN ON PAPER. IF THE TPM IS CLEARED OR THE MAINBOARD IS REPLACED, THE APP CAN'T OPEN THE SAVED MASTERS ANYMORE. THE ONLY WAY BACK IS TO TYPE THE MASTER AGAIN.**
+On a phone the key store does the work of the TPM, in a separate security chip where the phone has one. The app warns you if the phone only does it in software. A PIN or pattern from an older version opens the app one last time, then you choose a password. Fingerprint unlock is gone.
+
+**WRITE YOUR MASTERS DOWN ON PAPER. IF THE TPM IS CLEARED, THE MAINBOARD IS REPLACED OR THE PHONE IS RESET, THE APP CAN'T OPEN THE SAVED MASTERS ANYMORE. THE ONLY WAY BACK IS TO TYPE THE MASTER AGAIN.**
 
 A BIOS update doesn't lock you out: the key isn't bound to PCRs, the TPM's record of the BIOS and the boot.
 
@@ -57,7 +59,7 @@ Grab the files from [Releases](../../releases):
 
 `SHA256SUMS` lists the checksums. To check that GitHub built a file from this code: `gh attestation verify FILE -R Nexoniarz/NexoPass`.
 
-## The PC app and the `nexopass` command
+## Files, and the `nexopass` command
 
 On Linux the window and the command use the same files, so accounts, site lists and settings are shared. The app password is the window's own; the command asks for the master:
 
@@ -72,16 +74,14 @@ On Windows the same layout lives in `%APPDATA%\NexoPass`.
 ## Project layout
 
 ```
-src/        the PC app: C++, window made with NTK
+src/        the app: C++, window made with NTK
   core/       passwords, vaults, app password, breaches
-  platform/   TPM 2.0, HTTPS
+  platform/   TPM 2.0 and Android key store, HTTPS
   app/        what is unlocked, and the window
-tests/      tests of the PC app
+tests/      tests
 po/         translations
-packaging/  deb, rpm, Windows installer, and the script that builds the libraries
+packaging/  deb, rpm, Windows installer, Android app, and the script that builds the libraries
 resources/  word list, breach list, version
-android/    the Android app (Kotlin)
-shared/     its core and screens
 ```
 
 ## Build
@@ -95,8 +95,15 @@ ctest --test-dir build -j8                  # passwords must match the script
 
 You need a C++20 compiler, CMake, Ninja, gettext, zlib, libcurl and what [NTK](https://github.com/Nexoniarz/novatoolkit) needs; the exact packages are in [build.yml](.github/workflows/build.yml). `-DNEXOPASS_GUI=OFF` leaves out the window and NTK, `-DNEXOPASS_SANITIZE=ON` adds AddressSanitizer and UBSan. The TPM tests use `swtpm`, never the computer's own chip.
 
+For Android you need the SDK with its NDK, and a JDK:
+
 ```
-./gradlew :android:assembleRelease          # APK
+packaging/deps.sh android-arm64-v8a deps-android
+cmake -B build-android -G Ninja -DCMAKE_BUILD_TYPE=Release -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=26 -DANDROID_STL=c++_static \
+  -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+  -DCMAKE_PREFIX_PATH="$PWD/deps-android" -DCMAKE_FIND_ROOT_PATH="$PWD/deps-android"
+cmake --build build-android
+packaging/android/apk.sh NexoPass.apk deps-android arm64-v8a=build-android/libnexopass.so
 ```
 
 ## Releases
@@ -107,7 +114,7 @@ Push a matching tag such as `v26.12.01` to publish through GitHub Actions. The w
 
 ## Compatibility
 
-`src/core/passwords.cc` and `shared/src/.../core/Core.kt` must stay byte-for-byte compatible with the script: same Argon2id parameters, salts, word list (EFF Large Wordlist, checked by SHA-256), site-name rules and password layout. `tests/test_core.cc` holds values produced by the script; changing any of them changes every password.
+`src/core/passwords.cc` must stay byte-for-byte compatible with the script: same Argon2id parameters, salts, word list (EFF Large Wordlist, checked by SHA-256), site-name rules and password layout. `tests/test_core.cc` holds values produced by the script; changing any of them changes every password.
 
 ## License
 

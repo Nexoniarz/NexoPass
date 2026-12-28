@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- apk.sh fills in @VERSION@, @CODE@ and @DEBUGGABLE@. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.nexoniarz.nexopass"
+    android:versionCode="@CODE@" android:versionName="@VERSION@">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="@TARGET@" />
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+  <!-- Only for Have I Been Pwned: sites, logins and passwords are never sent. -->
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+  <!-- No backups: the site list stays on the phone, exports are encrypted. -->
+  <application android:label="NexoPass" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
+      android:theme="@style/Theme.NexoPass" android:supportsRtl="true" android:extractNativeLibs="false"
+      android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules"
+      android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="true" android:debuggable="@DEBUGGABLE@">
+    <activity android:name=".android.MainActivity" android:exported="true" android:launchMode="singleTop"
+        android:resizeableActivity="true" android:windowSoftInputMode="adjustResize"
+        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|keyboard|keyboardHidden|navigation|layoutDirection|locale|colorMode|touchscreen">
+      <meta-data android:name="org.novatoolkit.lib" android:value="nexopass" />
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

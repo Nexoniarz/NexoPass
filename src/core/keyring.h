@@ -31,7 +31,7 @@ class Keyring {
   Keyring(fs::path data_folder, HardwareKey *hardware);
 
   bool exists() const { return fs::exists(file_); }
-  /// The Kotlin app's or the script's keyring: "password", "pin" or empty.
+  /// The Kotlin app's or the script's keyring: "password", "pin", "pattern" (phones) or empty.
   std::string old_method() const;
 
   /// Slow (Argon2). Wrong passwords are counted; `max_attempts` of them remove the keyring.
@@ -61,8 +61,10 @@ class Keyring {
   Secret derive(const std::string &password, View salt, View hardware_secret) const;
   void save();
   int count_attempt(int max_attempts);
+  Result unlock_quick(const std::string &secret, int max_attempts);
+  void remove_old();
 
-  fs::path file_, failed_file_, old_file_, old_meta_;
+  fs::path file_, failed_file_, old_file_, old_meta_, quick_file_, biometric_file_;
   HardwareKey *hardware_;
   Secret key_;
   Bytes header_;

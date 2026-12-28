@@ -16,10 +16,9 @@ namespace {
 
 MainWindow *window = nullptr;
 
-/// Sees every event of the app, dialogs too: the user is there.
+/// Sees every event of the app, dialogs too.
 int dispatch(int event, N_Window *w) {
-  if (event == NTK_KEYDOWN || event == NTK_PUSH || event == NTK_MOVE || event == NTK_DRAG || event == NTK_MOUSEWHEEL) window->touched();
-  return Ntk::handle_(event, w);
+  return window->admit(event) ? Ntk::handle_(event, w) : 1;
 }
 
 }  // namespace

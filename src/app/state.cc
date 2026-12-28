@@ -11,7 +11,11 @@ namespace nexopass {
 
 namespace {
 
+#ifdef __ANDROID__
+constexpr Format kFormat = Format::Aes;  // as the Kotlin app on phones; exports are the same everywhere
+#else
 constexpr Format kFormat = Format::Pgp;
+#endif
 constexpr std::size_t kMaxAccountName = 32;
 
 BreachIndex newest(std::string_view bundled, const fs::path &downloaded) {
@@ -33,7 +37,20 @@ AppState::AppState(Paths paths, std::string_view word_list, std::string_view bun
     : paths_(std::move(paths)), words_(load_words(word_list)), hardware_(std::move(hardware)),
       keyring_(paths_.data, hardware_.key.get()), config_(read_settings(paths_.config)),
       window_config_(read_settings(paths_.window_config)), breaches_(newest(bundled, paths_.breaches())) {
+  move_single_vault();
   refresh_accounts();
+}
+
+/// The first versions had one vault and no accounts: it becomes the account "main".
+void AppState::move_single_vault() {
+  for (const char *end : {"", ".bak"}) {
+    const std::string name = vault_file_name(kFormat) + std::string(end);
+    const fs::path from = paths_.data / name, to = paths_.accounts() / "main" / name;
+    if (!fs::is_regular_file(from) || fs::exists(to)) continue;
+    fs::create_directories(to.parent_path());
+    fs::permissions(to.parent_path(), fs::perms::owner_all);
+    fs::rename(from, to);
+  }
 }
 
 const Settings &AppState::file_for(std::string_view key) const {

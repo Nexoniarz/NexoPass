@@ -13,6 +13,9 @@
 
 namespace nexopass {
 
+/// Room around a page. The scrollbar (16) is in it, so both sides look the same.
+constexpr int kPagePadding = 20;
+
 /// Text that wraps to its width and is as high as it needs. An @ in it is only
 /// an @: labels of NTK would draw a symbol, and swallow part of a password.
 class Text : public N_Box {
@@ -20,9 +23,15 @@ class Text : public N_Box {
   explicit Text(const std::string &text, Relief_Type type = RELIEF_TYPE_BODY, Relief_Role role = RELIEF_TEXT);
   void set(const std::string &text, Relief_Role role);
   int height_for(int width);
+  /// For passwords: long ones go on in the next line, after a "-" if there is one.
+  void break_anywhere() { break_anywhere_ = true; }
 
  protected:
   void draw() override;
+
+ private:
+  std::string text_;
+  bool break_anywhere_ = false;
 };
 
 /// For the labels that do draw symbols and shortcuts: doubles each @ and, for

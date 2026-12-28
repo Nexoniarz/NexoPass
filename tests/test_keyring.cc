@@ -35,6 +35,8 @@ class FakeChip : public HardwareKey {
     if (broken || b.empty() || b.back() != id_) throw std::runtime_error("other chip");
     return {b.begin(), b.end() - 1};
   }
+  std::string old_method() const override { return "pattern"; }
+  Secret unseal_old(View b) override { return unseal(b); }
   bool broken = false;
 
  private:
@@ -107,6 +109,36 @@ TEST(keyring_moves_to_a_new_chip_and_survives_a_broken_one) {
   CHECK(later.unlock("correct horse", kMax) == R::Ok);
   CHECK(later.uses_hardware());
   CHECK(Keyring(dir.path, nullptr).unlock("correct horse", kMax) == R::HardwareGone);
+}
+
+/// quick.bin as the Kotlin phone app wrote it.
+TEST(old_phone_unlock_works_one_last_time) {
+  const TempDir dir;
+  FakeChip chip(7);
+  const Bytes salt(16, 0xab);
+  const Secret key = argon2id(view("14789"), "nexopass:quick:" + hex(salt), 3, 16, 32);
+  const Bytes sealed = chip.seal(gcm_encrypt(key, {}, view("main\x1f" + std::string(64, '0') + "\x1ftest master zmyslony")));
+  Bytes file = salt;
+  file.insert(file.end(), sealed.begin(), sealed.end());
+  write_file(dir.path / "quick.bin", file);
+  write_file(dir.path / "bio.bin", view("x"));
+
+  Keyring k(dir.path, &chip);
+  CHECK_EQ(k.old_method(), "pattern");
+  chip.broken = true;
+  CHECK(k.unlock_old("14789", 2) == R::HardwareGone);  // costs no attempt
+  chip.broken = false;
+  CHECK(k.unlock_old("1", 2) == R::Wrong);
+  CHECK(k.unlock_old("14789", 2) == R::Ok);
+  CHECK_EQ(text(k.masters().at("main")), "test master zmyslony");
+  k.create("a good password");
+  CHECK(!fs::exists(dir.path / "quick.bin"));
+  CHECK(!fs::exists(dir.path / "bio.bin"));
+
+  write_file(dir.path / "quick.bin", file);
+  Keyring thief(dir.path, &chip);
+  CHECK(thief.unlock_old("1", 1) == R::Removed);
+  CHECK(!fs::exists(dir.path / "quick.bin"));
 }
 
 TEST(old_pin_keyring_is_replaced) {

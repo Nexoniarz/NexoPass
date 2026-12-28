@@ -35,8 +35,11 @@ class AppState {
     Open,
   };
   Stage stage() const;
-  /// True for a PIN from the older app: it opens the keyring only one last time.
-  bool has_old_pin() const { return !keyring_.exists() && keyring_.old_method() == "pin"; }
+  /// "pin" or "pattern" from the older app: it opens the keyring only one last time. Else empty.
+  std::string old_pin() const {
+    const std::string m = keyring_.exists() ? "" : keyring_.old_method();
+    return m == "pin" || m == "pattern" ? m : "";
+  }
 
   const std::vector<std::string> &accounts() const { return accounts_; }
   const std::string &account() const { return account_; }
@@ -78,6 +81,7 @@ class AppState {
 
   const std::vector<std::string> &words() const { return words_; }
   HardwareState hardware() const { return hardware_.state; }
+  bool in_hardware() const { return hardware_.key && hardware_.key->in_hardware(); }
   bool uses_hardware() const { return keyring_.uses_hardware(); }
 
   // Settings. The first four keys belong to the script's file.
@@ -91,6 +95,7 @@ class AppState {
  private:
   const Settings &file_for(std::string_view key) const;
   void refresh_accounts();
+  void move_single_vault();
   Vault::Opened open_vault(const std::string &name, View master, bool known);
 
   Paths paths_;

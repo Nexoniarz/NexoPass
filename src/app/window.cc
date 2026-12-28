@@ -22,13 +22,22 @@
 #include <memory>
 #include <utility>
 
+#ifdef __ANDROID__
+#include "platform/android.h"
+#endif
+
 namespace nexopass {
 
 namespace {
 
+#ifdef __ANDROID__
+constexpr bool kOnPhone = true;
+#else
+constexpr bool kOnPhone = false;
+#endif
 constexpr int kFormWidth = 440, kPageWidth = 640;
 constexpr int kRow = 40, kField = 40;
-constexpr double kTickSeconds = 2;
+constexpr double kTickSeconds = 1;
 constexpr int kMaxFile = 16 << 20;
 
 N_Button *button(const char *label, std::function<void()> action, Relief_Style style = RELIEF_STYLE_KEY) {
@@ -165,6 +174,7 @@ std::string password_problem(const std::string &a, const std::string &b) {
 }
 
 std::string hardware_text(HardwareState s, bool used) {
+  if (kOnPhone) return used ? n_tr("Copied files can't be opened on another device.") : n_tr("The phone's key store failed.");
   if (used) return n_tr("Locked to this computer's TPM. Copied files can't be opened elsewhere.");
   switch (s) {
     case HardwareState::Ready: return n_tr("The TPM will be used the next time you unlock.");
@@ -194,24 +204,47 @@ std::string take(N_Input *in) {
 // ---------------------------------------------------------------- the window
 
 MainWindow::MainWindow(AppState &state) : N_Double_Window(1040, 720, "NexoPass"), state_(state) {
-  size_range(360, 480);
+  size_range(kOnPhone ? 300 : 360, kOnPhone ? 300 : 480);
   end();
-  touched();
+  callback([](N_Widget *w, void *) { static_cast<MainWindow *>(w)->closing(); });
   Ntk::add_timeout(kTickSeconds, [](void *w) { static_cast<MainWindow *>(w)->tick(); }, this);
 }
 
-void MainWindow::touched() {
-  last_steady_ = std::chrono::steady_clock::now();
-  last_clock_ = std::chrono::system_clock::now();
+std::chrono::minutes MainWindow::lock_limit() const { return std::chrono::minutes(std::max(1, state_.int_setting("auto_lock", 5))); }
+
+bool MainWindow::idle_too_long() const { return !busy_ && state_.stage() == AppState::Stage::Open && idle_.longer_than(lock_limit()); }
+
+bool MainWindow::admit(int event) {
+  const bool user = event == NTK_KEYDOWN || event == NTK_PUSH || event == NTK_MOVE || event == NTK_DRAG || event == NTK_MOUSEWHEEL;
+  if (idle_too_long()) {
+    // Also when the app only comes back to the front. Not here and now: NTK is in the middle of the event.
+    const auto lock = [](void *w) { static_cast<MainWindow *>(w)->lock_now(); };
+    if (!Ntk::has_timeout(lock, this)) Ntk::add_timeout(0, lock, this);
+    return !user;
+  }
+  if (user) idle_.restart();
+  return true;
 }
 
-/// Locks after some time without a key or the mouse, in front or not. The steady
-/// clock may stand still while the computer sleeps, so the other one is asked, too.
+/// The window's X, and Back on a phone. There it goes to the list first, and
+/// from the list to the home screen: ending the app would take back a copied
+/// password before it is pasted.
+void MainWindow::closing() {
+#ifdef __ANDROID__
+  if (split_ && split_->collapsed() && split_->showing_content()) {
+    if (!busy_) { overview(); split_->show_content(false); }
+  } else {
+    android_to_background();
+  }
+#else
+  hide();
+#endif
+}
+
+/// Locks after some time without a key or the mouse, in front or not.
 void MainWindow::tick() {
   Ntk::repeat_timeout(kTickSeconds, [](void *w) { static_cast<MainWindow *>(w)->tick(); }, this);
-  if (busy_ || state_.stage() != AppState::Stage::Open) return;
-  const auto limit = std::chrono::minutes(std::max(1, state_.int_setting("auto_lock", 5)));
-  if (std::chrono::steady_clock::now() - last_steady_ >= limit || std::chrono::system_clock::now() - last_clock_ >= limit) lock_now();
+  if (idle_too_long()) lock_now();
 }
 
 void MainWindow::lock_now() {
@@ -255,7 +288,7 @@ void MainWindow::slow(Work work, Done done) {
       },
       [this, done](Outcome o) mutable {
         busy_ = false;
-        touched();
+        idle_.restart();  // the work itself doesn't count
         cursor(NTK_CURSOR_DEFAULT);
         if (root_) root_->activate();
         if (o.value) done(std::move(*o.value));
@@ -343,9 +376,11 @@ void MainWindow::password_page(const std::string &error) {
 }
 
 void MainWindow::old_pin_page(const std::string &error) {
-  Page *page = front_page(n_tr("Your old PIN opens NexoPass one last time. Then you choose a password."), error);
+  Page *page = front_page(n_tr("Your old PIN or pattern opens NexoPass one last time. Then you choose a password."), error);
   auto *card = new Stack(true);
-  N_Input *in = field(n_tr("PIN"), true);
+  const bool pattern = state_.old_pin() == "pattern";
+  if (pattern) new Text(n_tr("Type the pattern as digits. The dots are 1 2 3 on top, 4 5 6 and 7 8 9 at the bottom."), RELIEF_TYPE_LABEL, RELIEF_TEXT_SECONDARY);
+  N_Input *in = field(pattern ? n_tr("Pattern") : n_tr("PIN"), true);
   const auto go = [=, this] {
     if (busy_ || !in->size()) return;
     slow([this, s = take(in)] { return state_.unlock(s); }, [this](Keyring::Result r) { unlocked(r, true); });
@@ -374,10 +409,10 @@ void MainWindow::unlocked(Keyring::Result r, bool pin) {
 
 void MainWindow::master_page(const std::string &error) {
   const bool one = state_.stage() == AppState::Stage::AccountMaster;
-  const bool pin = state_.has_old_pin();
+  const bool pin = !state_.old_pin().empty();
   Page *page = front_page(
       one ? n_trf(n_tr("The account \"%s\" needs its master once."), state_.account().c_str())
-      : pin ? n_tr("NexoPass now unlocks with a password, not a PIN. Enter your master, then choose a password.")
+      : pin ? n_tr("NexoPass now unlocks only with a password. Enter your master, then choose a password.")
             : n_tr("Enter the master of an account, then choose an app password."),
       error);
   auto *card = new Stack(true);
@@ -415,7 +450,7 @@ void MainWindow::master_page(const std::string &error) {
 }
 
 void MainWindow::new_password_page(const std::string &error) {
-  Page *page = front_page(n_tr("Choose an app password. It opens all your accounts on this computer."), error);
+  Page *page = front_page(n_tr("Choose an app password. It opens all your accounts on this device."), error);
   auto *card = new Stack(true);
   N_Input *a = field(n_tr("New app password"), true);
   N_Input *b = field(n_tr("Repeat it"), true);
@@ -429,7 +464,7 @@ void MainWindow::new_password_page(const std::string &error) {
   show_switch({a, b});
   button(n_tr("Save"), go, RELIEF_STYLE_PRIMARY);
   card->end();
-  new Text(n_tr("Keep your master as well: without it a new computer can't be set up."), RELIEF_TYPE_LABEL, RELIEF_TEXT_MUTED);
+  new Text(n_tr("Keep your master as well: without it a new device can't be set up."), RELIEF_TYPE_LABEL, RELIEF_TEXT_MUTED);
   place(this, page, a);
 }
 
@@ -504,7 +539,7 @@ void MainWindow::main_page() {
 
   auto *side = new N_Flex(0, 0, 360, h(), N_Flex::COLUMN);
   side_ = side;
-  side->margin(14, 14, 14, 14);
+  side->margin(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
   side->gap(10);
   auto *top = row();
   auto *account = new N_Choice(0, 0, 10, 10);
@@ -551,6 +586,10 @@ void MainWindow::main_page() {
     detail(shown_[static_cast<std::size_t>(r)]);
     split_->show_content(true);
   });
+  if (kOnPhone && !(state_.uses_hardware() && state_.in_hardware())) {  // the overview, which says it, is out of sight here
+    auto *off = new Text(n_tr("Secure hardware: off, only the password protects the masters"), RELIEF_TYPE_LABEL, RELIEF_TEXT_DANGER);
+    side->fixed(off, off->height_for(w() - 2 * kPagePadding));
+  }
   side->fixed(button(n_tr("Add site"), [this] { add_page(); }, RELIEF_STYLE_PRIMARY), kRow);
   side->end();
 
@@ -565,7 +604,7 @@ void MainWindow::main_page() {
   split_->show_content(false);
   refresh_list();
   overview();
-  search_->take_focus();
+  if (!kOnPhone) search_->take_focus();  // there it would open the keyboard over the list
   redraw();
   if (state_.take_restored()) {
     n_alert("%s", n_tr("The site list was damaged, so NexoPass went back to the previous copy. Your last change may be missing. The damaged file was kept."));
@@ -602,7 +641,10 @@ void MainWindow::content(const std::function<void(Page *)> &build) {
   content_ = new Page(kPageWidth);
   content_->resize(old->x(), old->y(), old->w(), old->h());
   content_->stack()->begin();
-  button(n_tr("Back"), [this] { overview(); split_->show_content(false); }, RELIEF_STYLE_QUIET);
+  auto *top = row();
+  top->fit(button(n_tr("Back"), [this] { overview(); split_->show_content(false); }));
+  new N_Box(0, 0, 10, 10);  // the rest of the line
+  top->end();
   N_Widget *back = content_->stack()->child(0);
   if (!split_->collapsed()) back->hide();
   focus_ = nullptr;
@@ -642,11 +684,14 @@ void MainWindow::overview() {
 
 /// Whether the TPM guards the masters is said here, not left to be guessed.
 void MainWindow::protection() {
-  const bool on = state_.uses_hardware();
+  const bool on = state_.uses_hardware() && state_.in_hardware();
   auto *card = new Stack(true);
-  new Text(on ? n_tr("TPM: on") : n_tr("TPM: off, only the password protects the masters"), RELIEF_TYPE_STRONG, on ? RELIEF_TEXT : RELIEF_TEXT_DANGER);
-  new Text(hardware_text(state_.hardware(), on), RELIEF_TYPE_LABEL, RELIEF_TEXT_SECONDARY);
-  if (on) new Text(n_tr("Keep your masters on paper: after clearing the TPM or changing the mainboard, only they open the app."), RELIEF_TYPE_LABEL, RELIEF_TEXT_SECONDARY);
+  const char *const title = kOnPhone ? (on ? n_tr("Secure hardware: on") : n_tr("Secure hardware: off, only the password protects the masters"))
+                                     : (on ? n_tr("TPM: on") : n_tr("TPM: off, only the password protects the masters"));
+  new Text(title, RELIEF_TYPE_STRONG, on ? RELIEF_TEXT : RELIEF_TEXT_DANGER);
+  new Text(hardware_text(state_.hardware(), state_.uses_hardware()), RELIEF_TYPE_LABEL, RELIEF_TEXT_SECONDARY);
+  if (on) new Text(kOnPhone ? n_tr("Keep your masters on paper: after a reset of the phone, only they open the app.")
+                          : n_tr("Keep your masters on paper: after clearing the TPM or changing the mainboard, only they open the app."), RELIEF_TYPE_LABEL, RELIEF_TEXT_SECONDARY);
   card->end();
 }
 
@@ -676,6 +721,7 @@ class PasswordRow {
   PasswordRow(AppState &state, const Record &r, std::function<void(const std::string &)> say) {
     auto *text = new Text("••••••••••••", RELIEF_TYPE_LG);
     text->labelfont(NTK_COURIER);
+    text->break_anywhere();
     auto *line = row();
     // The widgets own this together: it is wiped with the last of them.
     struct Hidden { std::string value; ~Hidden() { wipe(value); } };
@@ -758,7 +804,9 @@ void MainWindow::detail(const Record &r) {
             detail(r);
           }));
         } else {
-          line->fit(new Text(n_tr("before your version"), RELIEF_TYPE_LABEL, RELIEF_TEXT_MUTED));
+          auto *old = new Text(n_tr("before your version"), RELIEF_TYPE_LABEL, RELIEF_TEXT_MUTED);
+          old->align(NTK_ALIGN_RIGHT | NTK_ALIGN_INSIDE | NTK_ALIGN_WRAP);
+          line->fit(old);
         }
         line->end();
       }
@@ -997,8 +1045,8 @@ void MainWindow::account_settings(Stack *parent) {
     slow([this, name] { state_.rename_account(name); return true; }, [this](bool) { show_stage(); });
   });
   more->end();
-  button(n_tr("Remove this account from the computer…"), [this] {
-    if (!ask(n_trf(n_tr("Remove \"%s\" with its site list from this computer? Export it first if you have no other copy."), state_.account().c_str()), n_tr("Remove"))) return;
+  button(n_tr("Remove this account from the device…"), [this] {
+    if (!ask(n_trf(n_tr("Remove \"%s\" with its site list from this device? Export it first if you have no other copy."), state_.account().c_str()), n_tr("Remove"))) return;
     confirm(n_tr("App password, to remove the account:"), [this] {
       slow([this] { state_.detach_account(); return true; }, [this](bool) { show_stage(); });
     });

@@ -51,9 +51,11 @@ Masters decode(View text) {
 
 Keyring::Keyring(fs::path folder, HardwareKey *hardware)
     : file_(folder / "keyring.nxk"), failed_file_(folder / "keyring.failed"), old_file_(folder / "keyring.gpg"),
-      old_meta_(folder / "keyring.meta"), hardware_(hardware) {}
+      old_meta_(folder / "keyring.meta"),
+      quick_file_(folder / "quick.bin"), biometric_file_(folder / "bio.bin"), hardware_(hardware) {}
 
 std::string Keyring::old_method() const {
+  if (hardware_ && fs::exists(quick_file_)) return hardware_->old_method();
   if (!fs::exists(old_file_) || !fs::exists(old_meta_)) return "";
   return read_settings(old_meta_).get("method", "password");
 }
@@ -120,7 +122,47 @@ Keyring::Result Keyring::unlock(const std::string &password, int max_attempts) {
   return Result::Ok;
 }
 
+void Keyring::remove_old() {
+  for (const auto &f : {old_file_, old_meta_, quick_file_, biometric_file_}) fs::remove(f);
+  if (hardware_) hardware_->forget_old();
+}
+
+/// quick.bin of the Kotlin phone app: salt, then the masters in AES-GCM with a key
+/// from Argon2id, and around that AES-GCM with a key of the phone's key store.
+Keyring::Result Keyring::unlock_quick(const std::string &old_secret, int max_attempts) {
+  const auto data = read_file(quick_file_);
+  if (!data || data->size() <= kSalt) return Result::Damaged;
+  const View salt = View(*data).first(kSalt);
+  Secret inner;
+  try {
+    inner = hardware_->unseal_old(View(*data).subspan(kSalt));
+  } catch (const std::exception &) {
+    return Result::HardwareGone;
+  }
+  attempts_left_ = count_attempt(max_attempts);
+  constexpr std::size_t kOldIterations = 3;
+  constexpr unsigned kOldMemPow = 16;
+  const Secret key = argon2id(view(old_secret), "nexopass:quick:" + hex(salt), kOldIterations, kOldMemPow, kKeySize);
+  const auto clear = gcm_decrypt(key, {}, inner);
+  if (!clear) {
+    if (attempts_left_ > 0) return Result::Wrong;
+    remove_old();
+    fs::remove(failed_file_);
+    return Result::Removed;
+  }
+  fs::remove(failed_file_);
+  // Lines of name, vault key and master. The vault key comes from the master again.
+  masters_ = decode(*clear);
+  for (auto &[name, value] : masters_) {
+    const auto separator = std::ranges::find(value, static_cast<std::uint8_t>(kSeparator));
+    if (separator == value.end()) return Result::Damaged;
+    value.erase(value.begin(), separator + 1);
+  }
+  return Result::Ok;
+}
+
 Keyring::Result Keyring::unlock_old(const std::string &old_secret, int max_attempts) {
+  if (hardware_ && fs::exists(quick_file_)) return unlock_quick(old_secret, max_attempts);
   const auto data = read_file(old_file_);
   if (!data) return Result::Damaged;
   attempts_left_ = count_attempt(max_attempts);
@@ -130,8 +172,7 @@ Keyring::Result Keyring::unlock_old(const std::string &old_secret, int max_attem
   const auto clear = openpgp::decrypt(hex(key), *data);
   if (!clear) {
     if (attempts_left_ > 0) return Result::Wrong;
-    fs::remove(old_file_);
-    fs::remove(old_meta_);
+    remove_old();
     fs::remove(failed_file_);
     return Result::Removed;
   }
@@ -173,8 +214,7 @@ void Keyring::create(const std::string &password) {
     save();
   }
   // The old files open with a PIN or without the TPM: left behind, they would undo all this.
-  fs::remove(old_file_);
-  fs::remove(old_meta_);
+  remove_old();
   fs::remove(failed_file_);
 }
 

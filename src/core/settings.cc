@@ -72,12 +72,17 @@ Settings read_settings(const fs::path &file) {
 
 Paths Paths::standard() {
   Paths p;
-  const auto first = [](fs::path a, fs::path b) { return a.empty() ? b : a; };
+  [[maybe_unused]] const auto first = [](fs::path a, fs::path b) { return a.empty() ? b : a; };
 #ifdef _WIN32
   const fs::path base = first(env("APPDATA"), env("USERPROFILE"));
   if (base.empty()) throw std::runtime_error("No folder for application data");
   p.data = first(env("NEXOPASS_HOME"), base / "NexoPass");
   p.config = first(env("NEXOPASS_CONFIG"), p.data / "config");
+#elif defined(__ANDROID__)
+  const fs::path home = env("HOME");  // the app's private folder, set by NTK
+  if (home.empty()) throw std::runtime_error("HOME is not set");
+  p.data = home;  // where the Kotlin app had its accounts
+  p.config = home / "nexopass.conf";
 #else
   const fs::path home = env("HOME");
   if (home.empty() && (env("NEXOPASS_HOME").empty() || env("NEXOPASS_CONFIG").empty())) throw std::runtime_error("HOME is not set");

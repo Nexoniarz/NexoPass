@@ -4,6 +4,7 @@
 // The window: which page is shown, and what its buttons do.
 #pragma once
 
+#include "app/idle.h"
 #include "app/layout.h"
 #include "app/state.h"
 
@@ -27,8 +28,9 @@ class MainWindow : public N_Double_Window {
   int handle(int event) override;
   /// Shows the page that fits the state.
   void show_stage();
-  /// Remembers that the user is there, for auto-lock.
-  void touched();
+  /// Looks at an event before anyone else does, for auto-lock. False when the
+  /// time is over: the event must go nowhere then, the window locks right after.
+  bool admit(int event);
   /// True while a slow call runs: nothing else may use the state.
   bool busy() const { return busy_; }
 
@@ -71,6 +73,9 @@ class MainWindow : public N_Double_Window {
   void changed(const std::function<void()> &change);
   void say(const std::string &text, bool error = false);
   void lock_now();
+  std::chrono::minutes lock_limit() const;
+  bool idle_too_long() const;
+  void closing();
   void tick();
 
   AppState &state_;
@@ -87,8 +92,7 @@ class MainWindow : public N_Double_Window {
   N_Text_Model rows_{3};
   Records shown_;
   std::string open_site_;
-  std::chrono::steady_clock::time_point last_steady_;
-  std::chrono::system_clock::time_point last_clock_;
+  Idle idle_;
 };
 
 }  // namespace nexopass

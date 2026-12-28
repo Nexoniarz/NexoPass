@@ -8,6 +8,18 @@
 #include <NTK/N_Group.H>
 #include <NTK/Ntk.H>
 
+#ifdef __ANDROID__
+#include "platform/android.h"
+
+namespace nexopass {
+
+void copy_secret(const std::string &text, int seconds) { android_copy_secret(text, seconds); }
+void clear_copied_secret() { android_clear_secret(); }
+
+}  // namespace nexopass
+
+#else
+
 namespace nexopass {
 
 namespace {
@@ -71,3 +83,5 @@ void clear_copied_secret() {
 }
 
 }  // namespace nexopass
+
+#endif
