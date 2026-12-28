@@ -1,0 +1,593 @@
+# Polish translation of NexoPass.
+# Copyright 2026 Nexoniarz
+# SPDX-License-Identifier: Apache-2.0
+msgid ""
+msgstr ""
+"Project-Id-Version: NexoPass\n"
+"Language: pl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+msgid "Show"
+msgstr "Pokaż"
+
+#, c-format
+msgid "%d second"
+msgid_plural "%d seconds"
+msgstr[0] "%d sekunda"
+msgstr[1] "%d sekundy"
+msgstr[2] "%d sekund"
+
+#, c-format
+msgid "%d word"
+msgid_plural "%d words"
+msgstr[0] "%d słowo"
+msgstr[1] "%d słowa"
+msgstr[2] "%d słów"
+
+#, c-format
+msgid "%d character"
+msgid_plural "%d characters"
+msgstr[0] "%d znak"
+msgstr[1] "%d znaki"
+msgstr[2] "%d znaków"
+
+msgid "Words"
+msgstr "Słowa"
+
+msgid "Characters"
+msgstr "Znaki"
+
+msgid "How many"
+msgstr "Ile"
+
+#, c-format
+msgid "That master doesn't open \"%s\"."
+msgstr "Ten master nie otwiera konta „%s”."
+
+#, c-format
+msgid "The master is right, but the site list of \"%s\" and its backup are damaged. Make a new account with the same master and import an export."
+msgstr "Master jest poprawny, ale lista stron konta „%s” i jej kopia są uszkodzone. Utwórz nowe konto z tym samym masterem i zaimportuj eksport."
+
+#, c-format
+msgid "The site list of \"%s\" is missing."
+msgstr "Brakuje listy stron konta „%s”."
+
+msgid "Use at least 8 characters."
+msgstr "Użyj co najmniej 8 znaków."
+
+msgid "Digits alone are easy to guess. Add letters or words."
+msgstr "Same cyfry łatwo zgadnąć. Dodaj litery albo słowa."
+
+msgid "The passwords are different."
+msgstr "Hasła się różnią."
+
+msgid "Locked to this computer's TPM. Copied files can't be opened elsewhere."
+msgstr "Powiązane z TPM tego komputera. Skopiowanych plików nie da się otworzyć gdzie indziej."
+
+msgid "The TPM will be used the next time you unlock."
+msgstr "TPM zostanie użyty przy następnym odblokowaniu."
+
+msgid "This computer has a TPM, but your user may not use it. On Linux, join the group \"tss\". Until then only the password protects the masters."
+msgstr "Ten komputer ma TPM, ale Twój użytkownik nie ma do niego dostępu. Na Linuksie dołącz do grupy „tss”. Do tego czasu mastery chroni tylko hasło."
+
+msgid "No TPM 2.0 found. Only the password protects the masters."
+msgstr "Nie znaleziono TPM 2.0. Mastery chroni tylko hasło."
+
+#, c-format
+msgid "That didn't work: %s"
+msgstr "Nie udało się: %s"
+
+msgid "This entry was changed in another window. The list is up to date now."
+msgstr "Ten wpis został zmieniony w innym oknie. Lista jest już aktualna."
+
+#, c-format
+msgid "Could not save: %s"
+msgstr "Nie udało się zapisać: %s"
+
+msgid "Enter your app password."
+msgstr "Wpisz hasło aplikacji."
+
+msgid "App password"
+msgstr "Hasło aplikacji"
+
+msgid "Unlock"
+msgstr "Odblokuj"
+
+msgid "Forgot it? Use a master"
+msgstr "Nie pamiętasz? Użyj mastera"
+
+msgid "Your old PIN opens NexoPass one last time. Then you choose a password."
+msgstr "Stary PIN otworzy NexoPass ostatni raz. Potem wybierzesz hasło."
+
+msgid "PIN"
+msgstr "PIN"
+
+msgid "Use the master"
+msgstr "Użyj mastera"
+
+#, c-format
+msgid "Wrong. %d attempt left."
+msgid_plural "Wrong. %d attempts left."
+msgstr[0] "Źle. Została %d próba."
+msgstr[1] "Źle. Zostały %d próby."
+msgstr[2] "Źle. Zostało %d prób."
+
+msgid "Too many wrong attempts: the app password was removed. Your site lists are safe."
+msgstr "Za dużo błędnych prób: hasło aplikacji zostało usunięte. Listy stron są bezpieczne."
+
+msgid "The app password is locked to a TPM that doesn't open it: this is another computer, the TPM was cleared, or you may not use it. Nothing was removed."
+msgstr "Hasło aplikacji jest powiązane z TPM, który go nie otwiera: to inny komputer, TPM został wyczyszczony albo nie masz do niego dostępu. Nic nie zostało usunięte."
+
+msgid "The file with the app password is damaged. Your site lists are safe."
+msgstr "Plik z hasłem aplikacji jest uszkodzony. Listy stron są bezpieczne."
+
+#, c-format
+msgid "The account \"%s\" needs its master once."
+msgstr "Konto „%s” potrzebuje jednorazowo swojego mastera."
+
+msgid "NexoPass now unlocks with a password, not a PIN. Enter your master, then choose a password."
+msgstr "NexoPass odblokowuje się teraz hasłem, nie PIN-em. Wpisz mastera, a potem wybierz hasło."
+
+msgid "Enter the master of an account, then choose an app password."
+msgstr "Wpisz mastera konta, a potem wybierz hasło aplikacji."
+
+msgid "Account"
+msgstr "Konto"
+
+msgid "Master"
+msgstr "Master"
+
+msgid "Open"
+msgstr "Otwórz"
+
+msgid "Back to the app password"
+msgstr "Wróć do hasła aplikacji"
+
+msgid "I don't remember the master"
+msgstr "Nie pamiętam mastera"
+
+msgid "Lock"
+msgstr "Zablokuj"
+
+msgid "Choose an app password. It opens all your accounts on this computer."
+msgstr "Wybierz hasło aplikacji. Otwiera wszystkie Twoje konta na tym komputerze."
+
+msgid "New app password"
+msgstr "Nowe hasło aplikacji"
+
+msgid "Repeat it"
+msgstr "Powtórz je"
+
+msgid "Save"
+msgstr "Zapisz"
+
+msgid "Keep your master as well: without it a new computer can't be set up."
+msgstr "Mastera też zachowaj: bez niego nie skonfigurujesz nowego komputera."
+
+msgid "Welcome. Create your first account."
+msgstr "Witaj. Utwórz pierwsze konto."
+
+msgid "Each account has its own master and site list."
+msgstr "Każde konto ma własnego mastera i listę stron."
+
+msgid "Account name"
+msgstr "Nazwa konta"
+
+msgid "Master: at least 3 different words"
+msgstr "Master: co najmniej 3 różne słowa"
+
+msgid "Repeat the master"
+msgstr "Powtórz mastera"
+
+msgid "Too weak: use at least 3 different words, 12 characters."
+msgstr "Za słaby: użyj co najmniej 3 różnych słów i 12 znaków."
+
+msgid "Weak: 3 words. One leaked password is enough to start guessing it."
+msgstr "Słaby: 3 słowa. Jedno wyciekłe hasło wystarczy, żeby zacząć go zgadywać."
+
+msgid "Good if the words are random."
+msgstr "Dobry, jeśli słowa są losowe."
+
+msgid "Strong if the words are random."
+msgstr "Silny, jeśli słowa są losowe."
+
+msgid "The strongest, if the words are random."
+msgstr "Najsilniejszy, jeśli słowa są losowe."
+
+msgid "Random 6 words"
+msgstr "Losowe 6 słów"
+
+msgid "Account name: small letters, digits, - or _."
+msgstr "Nazwa konta: małe litery, cyfry, - lub _."
+
+#, c-format
+msgid "There is already an account \"%s\"."
+msgstr "Konto „%s” już istnieje."
+
+msgid "The master is too long."
+msgstr "Master jest za długi."
+
+msgid "The masters are different."
+msgstr "Mastery się różnią."
+
+#, c-format
+msgid "Check words: %s\n\nEvery device shows the same two words for the same master."
+msgstr "Słowa kontrolne: %s\n\nKażde urządzenie pokazuje te same dwa słowa dla tego samego mastera."
+
+msgid "Create account"
+msgstr "Utwórz konto"
+
+msgid "Cancel"
+msgstr "Anuluj"
+
+msgid "New account…"
+msgstr "Nowe konto…"
+
+msgid "Settings"
+msgstr "Ustawienia"
+
+msgid "Search sites or logins"
+msgstr "Szukaj stron lub loginów"
+
+msgid "All"
+msgstr "Wszystkie"
+
+msgid "Favorites"
+msgstr "Ulubione"
+
+msgid "Alerts"
+msgstr "Alerty"
+
+msgid "Site"
+msgstr "Strona"
+
+msgid "Login"
+msgstr "Login"
+
+msgid "Sites"
+msgstr "Strony"
+
+msgid "Add site"
+msgstr "Dodaj stronę"
+
+msgid "The site list was damaged, so NexoPass went back to the previous copy. Your last change may be missing. The damaged file was kept."
+msgstr "Lista stron była uszkodzona, więc NexoPass wrócił do poprzedniej kopii. Może brakować ostatniej zmiany. Uszkodzony plik został zachowany."
+
+msgid "Nothing here yet"
+msgstr "Jeszcze nic tu nie ma"
+
+msgid "No matching sites"
+msgstr "Brak pasujących stron"
+
+msgid "Back"
+msgstr "Wstecz"
+
+msgid "Your sites"
+msgstr "Twoje strony"
+
+#, c-format
+msgid "%d site in \"%s\""
+msgid_plural "%d sites in \"%s\""
+msgstr[0] "%d strona na koncie „%s”"
+msgstr[1] "%d strony na koncie „%s”"
+msgstr[2] "%d stron na koncie „%s”"
+
+msgid "Add a site and choose how its password looks. Then copy it here whenever you need it."
+msgstr "Dodaj stronę i wybierz, jak ma wyglądać jej hasło. Potem skopiujesz je stąd, kiedy będzie potrzebne."
+
+msgid "No breach reports for your sites."
+msgstr "Brak zgłoszonych wycieków dla Twoich stron."
+
+msgid "Check these sites: passwords leaked from them after you saved yours."
+msgstr "Sprawdź te strony: wyciekły z nich hasła, odkąd masz zapisane swoje."
+
+#, c-format
+msgid "Have I Been Pwned, list from %s"
+msgstr "Have I Been Pwned, lista z %s"
+
+msgid "Copy password"
+msgstr "Kopiuj hasło"
+
+msgid "Hide"
+msgstr "Ukryj"
+
+#, c-format
+msgid "Copied. The clipboard is cleared in %d second."
+msgid_plural "Copied. The clipboard is cleared in %d seconds."
+msgstr[0] "Skopiowano. Schowek wyczyści się za %d sekundę."
+msgstr[1] "Skopiowano. Schowek wyczyści się za %d sekundy."
+msgstr[2] "Skopiowano. Schowek wyczyści się za %d sekund."
+
+#, c-format
+msgid "This version can't make a password of the kind \"%s\"."
+msgstr "Ta wersja nie umie utworzyć hasła typu „%s”."
+
+#, c-format
+msgid "Version %d, %s, since %s"
+msgstr "Wersja %d, %s, od %s"
+
+msgid "Asks Have I Been Pwned with the first 5 characters of the password's SHA-1, nothing else."
+msgstr "Pyta Have I Been Pwned, wysyłając tylko 5 pierwszych znaków SHA-1 hasła."
+
+msgid "Check if this password leaked"
+msgstr "Sprawdź, czy to hasło wyciekło"
+
+msgid "Passwords leaked from this site"
+msgstr "Z tej strony wyciekły hasła"
+
+msgid "Breach history"
+msgstr "Historia wycieków"
+
+msgid "Only the short site name was compared. Look at the address before you act."
+msgstr "Porównana została tylko krótka nazwa strony. Zanim coś zrobisz, sprawdź adres."
+
+msgid "Restore"
+msgstr "Przywróć"
+
+msgid "Not my site"
+msgstr "To nie moja strona"
+
+msgid "before your version"
+msgstr "przed Twoją wersją"
+
+msgid "Remove from favorites"
+msgstr "Usuń z ulubionych"
+
+msgid "Add to favorites"
+msgstr "Dodaj do ulubionych"
+
+msgid "Remove site"
+msgstr "Usuń stronę"
+
+#, c-format
+msgid "Remove %s and its history? The password doesn't change: you can add the site again."
+msgstr "Usunąć %s razem z historią? Hasło się nie zmieni: stronę można dodać ponownie."
+
+msgid "Remove"
+msgstr "Usuń"
+
+msgid "Change the password"
+msgstr "Zmień hasło"
+
+#, c-format
+msgid "Makes version %d. The old one stays in the history. Then set the new password on the site."
+msgstr "Tworzy wersję %d. Stara zostaje w historii. Potem ustaw nowe hasło na stronie."
+
+msgid "Make a new version"
+msgstr "Utwórz nową wersję"
+
+msgid "Older versions"
+msgstr "Starsze wersje"
+
+#, c-format
+msgid "Version %d, %s, until %s"
+msgstr "Wersja %d, %s, do %s"
+
+msgid "Delete this version"
+msgstr "Usuń tę wersję"
+
+#, c-format
+msgid "Delete version %d from the history?"
+msgstr "Usunąć wersję %d z historii?"
+
+msgid "Delete"
+msgstr "Usuń"
+
+msgid "Close"
+msgstr "Zamknij"
+
+msgid "Checking…"
+msgstr "Sprawdzam…"
+
+msgid "Could not reach Have I Been Pwned. Nothing was checked."
+msgstr "Brak połączenia z Have I Been Pwned. Nic nie sprawdzono."
+
+msgid "This password is in no known leak."
+msgstr "Tego hasła nie ma w znanych wyciekach."
+
+msgid "This password is in known leaks. Change it on the site now."
+msgstr "To hasło jest w znanych wyciekach. Zmień je teraz na stronie."
+
+msgid "Add a site"
+msgstr "Dodaj stronę"
+
+msgid "Site: a name or an address"
+msgstr "Strona: nazwa albo adres"
+
+msgid "For example discord, allegro.pl or a link."
+msgstr "Na przykład discord, allegro.pl albo link."
+
+msgid "Login (optional)"
+msgstr "Login (opcjonalnie)"
+
+msgid "Start at version (1, unless you changed this password before)"
+msgstr "Zacznij od wersji (1, chyba że to hasło było już zmieniane)"
+
+msgid "Version"
+msgstr "Wersja"
+
+msgid "This isn't a site name."
+msgstr "To nie jest nazwa strony."
+
+#, c-format
+msgid "Unrelated sites are shortened to \"%s\", too. They would get the same password for the same login."
+msgstr "Inne, niepowiązane strony też skracają się do „%s”. Przy tym samym loginie dostałyby to samo hasło."
+
+#, c-format
+msgid "Saved as: %s"
+msgstr "Zapis jako: %s"
+
+#, c-format
+msgid "Use \"%s\""
+msgstr "Użyj „%s”"
+
+msgid "This site and login are on your list already."
+msgstr "Ta strona z tym loginem już jest na liście."
+
+#, c-format
+msgid "Did you mean %s?"
+msgstr "Czy chodziło o %s?"
+
+msgid "Add"
+msgstr "Dodaj"
+
+msgid "Enter a site first."
+msgstr "Najpierw wpisz stronę."
+
+msgid "Wrong password."
+msgstr "Błędne hasło."
+
+#, c-format
+msgid "NexoPass %s, made by Nexoniarz. Apache License 2.0."
+msgstr "NexoPass %s, autor: Nexoniarz. Licencja Apache 2.0."
+
+#, c-format
+msgid "Account \"%s\""
+msgstr "Konto „%s”"
+
+msgid "Export…"
+msgstr "Eksport…"
+
+msgid "Import…"
+msgstr "Import…"
+
+msgid "An export opens only with this account's master."
+msgstr "Eksport otworzy tylko master tego konta."
+
+msgid "Show master"
+msgstr "Pokaż mastera"
+
+msgid "App password, to show the master:"
+msgstr "Hasło aplikacji, żeby pokazać mastera:"
+
+#, c-format
+msgid "Make sure nobody is looking.\n\n%s"
+msgstr "Upewnij się, że nikt nie patrzy.\n\n%s"
+
+msgid "Check words"
+msgstr "Słowa kontrolne"
+
+msgid "Rename…"
+msgstr "Zmień nazwę…"
+
+msgid "New name of the account:"
+msgstr "Nowa nazwa konta:"
+
+msgid "Remove this account from the computer…"
+msgstr "Usuń to konto z komputera…"
+
+#, c-format
+msgid "Remove \"%s\" with its site list from this computer? Export it first if you have no other copy."
+msgstr "Usunąć „%s” wraz z listą stron z tego komputera? Jeśli nie masz innej kopii, najpierw zrób eksport."
+
+msgid "App password, to remove the account:"
+msgstr "Hasło aplikacji, żeby usunąć konto:"
+
+msgid "Change the app password…"
+msgstr "Zmień hasło aplikacji…"
+
+msgid "Your app password now:"
+msgstr "Obecne hasło aplikacji:"
+
+#, c-format
+msgid "%d minute"
+msgid_plural "%d minutes"
+msgstr[0] "%d minuta"
+msgstr[1] "%d minuty"
+msgstr[2] "%d minut"
+
+msgid "Lock when not used for"
+msgstr "Zablokuj po bezczynności"
+
+msgid "Wrong attempts allowed"
+msgstr "Dozwolone błędne próby"
+
+msgid "Passwords"
+msgstr "Hasła"
+
+msgid "New sites get"
+msgstr "Nowe strony dostają"
+
+msgid "Hide a shown password after"
+msgstr "Ukryj pokazane hasło po"
+
+msgid "Clear the clipboard after"
+msgstr "Czyść schowek po"
+
+msgid "Breach alerts"
+msgstr "Alerty o wyciekach"
+
+msgid "Warn about sites that leaked passwords"
+msgstr "Ostrzegaj o stronach, z których wyciekły hasła"
+
+msgid "Download the list every day"
+msgstr "Pobieraj listę codziennie"
+
+msgid "The whole public list from Have I Been Pwned is downloaded and compared here. Your sites and logins are never sent."
+msgstr "Cała publiczna lista Have I Been Pwned jest pobierana i porównywana tutaj. Twoje strony i loginy nigdy nie są wysyłane."
+
+#, c-format
+msgid "Update now (list from %s)"
+msgstr "Zaktualizuj teraz (lista z %s)"
+
+msgid "Look"
+msgstr "Wygląd"
+
+msgid "Theme"
+msgstr "Motyw"
+
+msgid "Like the system"
+msgstr "Jak w systemie"
+
+msgid "Dark"
+msgstr "Ciemny"
+
+msgid "Light"
+msgstr "Jasny"
+
+msgid "Sort sites by"
+msgstr "Kolejność stron"
+
+msgid "Name"
+msgstr "Nazwy"
+
+msgid "Newest password first"
+msgstr "Od najnowszych haseł"
+
+msgid "Oldest password first"
+msgstr "Od najstarszych haseł"
+
+msgid "Hide logins in the list"
+msgstr "Ukryj loginy na liście"
+
+msgid "Export the site list"
+msgstr "Eksport listy stron"
+
+msgid "Exported."
+msgstr "Wyeksportowano."
+
+msgid "Import a site list"
+msgstr "Import listy stron"
+
+msgid "Can't open it: it is from another master, or not a NexoPass export."
+msgstr "Nie da się otworzyć: plik jest od innego mastera albo nie jest eksportem NexoPass."
+
+#, c-format
+msgid "Imported %d new entry."
+msgid_plural "Imported %d new entries."
+msgstr[0] "Zaimportowano %d nowy wpis."
+msgstr[1] "Zaimportowano %d nowe wpisy."
+msgstr[2] "Zaimportowano %d nowych wpisów."
+
+msgid "Could not download the list. The old one is still used."
+msgstr "Nie udało się pobrać listy. Nadal działa poprzednia."
+
+msgid "The breach list is up to date."
+msgstr "Lista wycieków jest aktualna."
+
+#, c-format
+msgid "NexoPass can't start: %s"
+msgstr "NexoPass nie może się uruchomić: %s"
