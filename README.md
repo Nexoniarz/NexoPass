@@ -2,7 +2,7 @@
 
 # NexoPass
 
-NexoPass is an offline password generator for Android, Linux and Windows, made by **Nexoniarz**. On Linux you can also use it from the terminal with `nexopass`.
+NexoPass is a password generator that works offline for Android, Linux and Windows, made by **Nexoniarz**. On Linux you can also use it from the terminal with `nexopass`.
 
 ## How it works
 
@@ -20,13 +20,15 @@ On a PC, **Ctrl+F** focuses search, **Ctrl+N** adds a site, **Ctrl+L** locks the
 
 ## What an alert means
 
-NexoPass compares short site names with an offline snapshot of [Have I Been Pwned](https://haveibeenpwned.com/) reports involving passwords. No site names, passwords or logins are sent for matching. Opening the source link launches your browser.
+Once a day NexoPass downloads the public list of breaches from [Have I Been Pwned](https://haveibeenpwned.com/) and compares it with your sites on your device. Your site names and logins are never sent. You can turn the download off in Settings; a list that comes with the app is used then.
+
+**Check if this password leaked** in a site's details asks [Pwned Passwords](https://haveibeenpwned.com/Passwords) about that exact password. Only the first 5 characters of its SHA-1 hash are sent, and only when you tap it.
 
 An alert means the reported breach date is on or after the date of your saved version, or the version date is unknown. Different domains can share a short name. Check the domain in the alert before acting. This cannot tell whether your specific password leaked, and an empty list doesn't guarantee that a site is safe.
 
 Choose **Dismiss this match** to hide a false positive for that login and version. Open **View older or dismissed reports** to restore it. A later incident can still appear. Older incidents are available in the site's history.
 
-The snapshot changes with app updates. Maintainers can refresh it by saving the [public catalogue](https://haveibeenpwned.com/api/v3/breaches) and running `python3 tools/update-breaches.py breaches.json`. The [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) data is filtered to the latest eligible incident per domain.
+Maintainers can refresh the list that comes with the app by saving the [public catalogue](https://haveibeenpwned.com/api/v3/breaches) and running `python3 tools/update-breaches.py breaches.json`. The [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) data is filtered to the latest eligible incident per domain.
 
 ## Updating or moving devices
 

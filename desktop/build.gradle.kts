@@ -31,6 +31,7 @@ dependencies {
     implementation(compose.materialIconsExtended)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.bouncycastle:bcpg-jdk18on:1.87")
     testImplementation(kotlin("test"))
 }

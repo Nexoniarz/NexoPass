@@ -140,10 +140,17 @@ fun SettingsScreen(app: AppState, session: Session, onBack: () -> Unit) {
                 SwitchRow(Icons.Rounded.Notifications, "Breach notices",
                     "Review site-name matches dated on or after the saved password version.", prefs.breachAlerts) { prefs.breachAlerts = it }
                 Column(Modifier.padding(horizontal = 14.dp)) {
-                    Text("Uses a bundled list of public reports. No live checks. Open a site to dismiss or restore a match.",
+                    Text("The whole public list is downloaded and compared on this device. Your sites and logins are never sent.",
                         style = MaterialTheme.typography.bodySmall)
                     BreachSource(session)
                 }
+                SwitchRow(Icons.Rounded.CloudDownload, "Update the list daily",
+                    "Connects to haveibeenpwned.com", prefs.liveBreaches) { prefs.liveBreaches = it }
+                SettingRow(Icons.Rounded.Refresh, "Update now", when (app.breachStatus) {
+                    AppState.BreachStatus.UPDATING -> "Downloading…"
+                    AppState.BreachStatus.FAILED -> "Could not download the list. The previous one is still used."
+                    AppState.BreachStatus.IDLE -> "List from ${session.breaches.updated}"
+                }, enabled = app.breachStatus != AppState.BreachStatus.UPDATING) { scope.launch { app.refreshBreaches(force = true) } }
             }
 
             SectionTitle("Vault layout")

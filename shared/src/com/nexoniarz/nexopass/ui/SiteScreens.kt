@@ -114,7 +114,7 @@ fun ListScreen(
                     EmptyState(when {
                         q.isNotEmpty() -> "No matching sites"
                         selected == SiteFilter.Favorites -> "Star a site to keep it here."
-                        selected == SiteFilter.Alerts -> "No pending matches in this offline list."
+                        selected == SiteFilter.Alerts -> "No pending matches in the breach list."
                         else -> "Add your first site to get started."
                     })
                 }
@@ -619,5 +619,37 @@ private fun PasswordCard(session: Session, r: Rec, highlight: Boolean, onCopy: (
                 if (onDelete != null) IconButton(onClick = onDelete) { Icon(Icons.Rounded.DeleteOutline, "Delete this version") }
             }
         }
+        if (highlight) LeakCheck(r, pw)
+    }
+}
+
+/** Asks Pwned Passwords about this exact password, only when tapped. */
+@Composable
+private fun LeakCheck(r: Rec, password: String?) {
+    val scope = rememberCoroutineScope()
+    var busy by remember(r) { mutableStateOf(false) }
+    var leaks by remember(r) { mutableStateOf<Int?>(null) }
+    var failed by remember(r) { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    TextButton(enabled = password != null && !busy, onClick = {
+        busy = true
+        failed = false
+        scope.launch {
+            try {
+                leaks = withContext(Dispatchers.IO) { BreachFeed.timesLeaked(password!!) }
+            } catch (e: java.io.IOException) {
+                failed = true
+            } finally {
+                busy = false
+            }
+        }
+    }) { Text(if (busy) "Checking…" else "Check if this password leaked") }
+    val count = leaks
+    when {
+        failed -> Text("Could not reach Pwned Passwords. Nothing was checked.", color = colors.error)
+        count == null -> Text("Sends only the first 5 characters of the password's SHA-1 hash.",
+            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        count == 0 -> Text("Not found in known leaks.", color = colors.primary)
+        else -> Text("This password is in known leaks. Change it on the site now.", color = colors.error)
     }
 }

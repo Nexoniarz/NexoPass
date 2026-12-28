@@ -38,6 +38,7 @@ private fun UnlockedApp(app: AppState) {
     val session = app.session
     var screen by remember(session) { mutableStateOf<Screen>(Screen.List) }
     val back = { screen = Screen.List }
+    LaunchedEffect(app) { app.refreshBreaches() }
     LocalPlatform.current.BackHandler(screen != Screen.List, back)
     if (screen == Screen.NewAccount || app.needsMaster != null || session == null) {
         Box(Modifier.widthIn(max = 580.dp).fillMaxHeight()) {

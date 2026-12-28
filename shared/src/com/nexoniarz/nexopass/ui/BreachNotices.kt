@@ -17,7 +17,7 @@ fun BreachSource(session: Session) {
     val handler = LocalUriHandler.current
     var unavailable by remember { mutableStateOf(false) }
     Text(
-        if (unavailable) "https://haveibeenpwned.com/" else "Have I Been Pwned · offline · ${session.breaches.updated}",
+        if (unavailable) "https://haveibeenpwned.com/" else "Have I Been Pwned · list from ${session.breaches.updated}",
         modifier = Modifier.clickable {
             runCatching { handler.openUri("https://haveibeenpwned.com/") }.onFailure { unavailable = true }
         }.padding(vertical = 6.dp),

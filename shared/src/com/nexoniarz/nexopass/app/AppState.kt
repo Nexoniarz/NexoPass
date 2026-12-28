@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.nexoniarz.nexopass.core.VaultFiles
+import com.nexoniarz.nexopass.core.BreachFeed
 import com.nexoniarz.nexopass.core.BreachIndex
 import com.nexoniarz.nexopass.core.BreachReport
 import com.nexoniarz.nexopass.core.SiteOptions
@@ -11,7 +12,10 @@ import com.nexoniarz.nexopass.core.Export
 import com.nexoniarz.nexopass.core.NexoPass
 import com.nexoniarz.nexopass.core.Rec
 import com.nexoniarz.nexopass.core.Vault
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -21,9 +25,48 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class AppState(val platform: Platform, val words: List<String>) {
     val prefs = platform.prefs
-    val breaches by lazy { BreachIndex(platform.resource("breaches.tsv").decodeToString()) }
     val lock = platform.lock
     private val accountsDir = platform.accountsDir
+    /** The last downloaded breach list. It is public data, so it is not encrypted. */
+    private val breachFile = File(accountsDir.absoluteFile.parentFile, "breaches.tsv")
+    private var breaches = loadBreaches()
+    var breachStatus by mutableStateOf(BreachStatus.IDLE)
+        private set
+
+    enum class BreachStatus { IDLE, UPDATING, FAILED }
+
+    private fun loadBreaches(): BreachIndex {
+        val bundled = BreachIndex(platform.resource("breaches.tsv").decodeToString())
+        val downloaded = try {
+            if (breachFile.isFile) BreachIndex(breachFile.readText()) else null
+        } catch (e: java.io.IOException) {
+            null
+        } catch (e: java.time.DateTimeException) {
+            null // A damaged download is replaced by the next one.
+        }
+        return listOfNotNull(downloaded, bundled).maxBy { it.updated }
+    }
+
+    /** Downloads the current list, at most once a day unless [force]d. Keeps the old one when it fails. */
+    suspend fun refreshBreaches(force: Boolean = false) {
+        if (breachStatus == BreachStatus.UPDATING) return
+        if (!force && (!prefs.liveBreaches || !prefs.breachAlerts || breaches.updated >= LocalDate.now())) return
+        breachStatus = BreachStatus.UPDATING
+        var result = BreachStatus.IDLE
+        try {
+            breaches = withContext(Dispatchers.IO) {
+                val text = BreachFeed.download()
+                val index = BreachIndex(text)
+                VaultFiles.write(breachFile, text.toByteArray(), false)
+                index
+            }
+            session?.breaches = breaches
+        } catch (e: java.io.IOException) {
+            result = BreachStatus.FAILED
+        } finally {
+            breachStatus = result // also when the screen closed in the middle
+        }
+    }
 
     var accounts by mutableStateOf(listOf<String>())
         private set
@@ -204,7 +247,8 @@ class AppState(val platform: Platform, val words: List<String>) {
 }
 
 /** One open account and its local display choices. */
-class Session(val name: String, private val vault: Vault, val words: List<String>, val prefs: Prefs, master: ByteArray, val breaches: BreachIndex) {
+class Session(val name: String, private val vault: Vault, val words: List<String>, val prefs: Prefs, master: ByteArray, breaches: BreachIndex) {
+    var breaches by mutableStateOf(breaches)
     private val master = master.copyOf()
     private val cache = ConcurrentHashMap<Rec, String>()
     var records by mutableStateOf(listOf<Rec>())

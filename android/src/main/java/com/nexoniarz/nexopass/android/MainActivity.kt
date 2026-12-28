@@ -93,7 +93,7 @@ class AndroidPlatform(private val activity: FragmentActivity) : Platform {
     override val codec = AesVaultCodec
     override val lock = AndroidLock(activity, activity.filesDir, prefs)
     override val migration = VaultFiles.migrate(File(activity.filesDir, codec.fileName), accountsDir)
-    override val aboutText = "Same passwords as nexopass on the PC. Nothing leaves this phone: the app has no internet permission."
+    override val aboutText = "Same passwords as nexopass on the PC. Your sites, logins and passwords never leave this phone. The internet is used only for Have I Been Pwned."
 
     init {
         if (migration == VaultFiles.Migration.MOVED) {

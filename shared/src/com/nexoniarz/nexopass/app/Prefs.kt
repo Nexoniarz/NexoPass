@@ -24,6 +24,8 @@ class Prefs(private val kv: KeyValue) {
     var hideLogins by BoolPref("hide_logins", false)
     var siteOrder by StringPref("site_order", "name")
     var breachAlerts by BoolPref("breach_alerts", true)
+    /** Download the public breach list once a day. */
+    var liveBreaches by BoolPref("live_breaches", true)
     var revealSeconds by IntPref("reveal_seconds", 15)
     var particles by BoolPref("particles", true)
     /** Minutes in the background before the app locks; 0 = as soon as you leave. */
