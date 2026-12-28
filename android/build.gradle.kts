@@ -19,7 +19,7 @@ android {
 
     sourceSets["main"].apply {
         java.srcDirs("src/main/java", "../shared/src")
-        assets.srcDirs("../shared/resources")
+        assets.srcDirs("../resources")
     }
 
     signingConfigs {

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- candle -dVersion=26.12.300 -dSource=folder-with-the-exe -dIcons=packaging\icons, then light -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <!-- The UpgradeCode never changes: by it an update finds the installed version, also the Java one. -->
+  <Product Id="*" Name="NexoPass" Language="1033" Version="$(var.Version)" Manufacturer="Nexoniarz"
+           UpgradeCode="5d3b8f0e-6a2c-4b8e-9f3a-2c7d1e4b6a90">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" Platform="x64"
+             Description="Passwords made from a master, nothing stored in plain text" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of NexoPass is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="nexopass.ico" SourceFile="$(var.Icons)\nexopass.ico" />
+    <Property Id="ARPPRODUCTICON" Value="nexopass.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/Nexoniarz/NexoPass" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsFolder" Name="Programs">
+          <Directory Id="INSTALLDIR" Name="NexoPass" />
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+
+    <DirectoryRef Id="INSTALLDIR">
+      <!-- Programs of one user need a registry value as the key path. -->
+      <Component Id="App" Guid="b7a0c9f2-4c31-4d53-8a0e-0d5b6a1f7c21" Win64="yes">
+        <File Id="Exe" Source="$(var.Source)\NexoPass.exe" />
+        <File Id="License" Source="$(var.Source)\LICENSE.txt" />
+        <File Id="Notice" Source="$(var.Source)\NOTICE.txt" />
+        <Shortcut Id="Menu" Directory="ProgramMenuFolder" Name="NexoPass" Target="[INSTALLDIR]NexoPass.exe"
+                  WorkingDirectory="INSTALLDIR" Icon="nexopass.ico" />
+        <RegistryValue Root="HKCU" Key="Software\Nexoniarz\NexoPass" Name="InstallDir" Type="string" Value="[INSTALLDIR]" KeyPath="yes" />
+        <RemoveFolder Id="RemoveInstallDir" On="uninstall" />
+        <RemoveFolder Id="RemovePrograms" Directory="ProgramsFolder" On="uninstall" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="Main" Level="1">
+      <ComponentRef Id="App" />
+    </Feature>
+  </Product>
+</Wix>

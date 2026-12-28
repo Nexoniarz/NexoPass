@@ -32,6 +32,7 @@ int main(int argc, char **argv) {
     const std::string theme = state.text_setting("theme", "system");
     if (theme != "system") N_Relief::theme(theme == "dark" ? RELIEF_DARK : RELIEF_LIGHT);
     MainWindow w(state);
+    w.xclass("NexoPass");  // the .desktop file finds the window, and its icon, by it
     window = &w;
     w.show_stage();
     Ntk::event_dispatch(dispatch);

@@ -14,6 +14,6 @@ dependencyResolutionManagement {
 }
 rootProject.name = "NexoPass"
 
-// shared/ holds the code both apps compile: core (passwords, vault, export)
-// and the Compose UI. Each app adds it as a source folder.
-include(":android", ":desktop")
+
+
+include(":android")

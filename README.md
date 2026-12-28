@@ -1,4 +1,4 @@
-<p align="center"><img src="desktop/icons/nexopass.png" width="96" alt=""></p>
+<p align="center"><img src="packaging/icons/nexopass.png" width="96" alt=""></p>
 
 # NexoPass
 
@@ -51,12 +51,11 @@ Grab the files from [Releases](../../releases):
 | | File |
 |---|---|
 | Android 8.0+ | `NexoPass-<version>-android.apk` |
-| Windows | `NexoPass-<version>.msi` (installer) or `...-windows-portable.zip` |
-| Debian/Ubuntu | `nexopass-gui_<version>_amd64.deb` |
-| Fedora/openSUSE | `nexopass-gui-<version>.x86_64.rpm` |
-| NixOS | see [nexoniarz-config-nixos](https://github.com/Nexoniarz/nexoniarz-config-nixos) |
+| Windows 10+ | `NexoPass-<version>.msi` (installer) or `...-windows-portable.zip` |
+| Debian 12+, Ubuntu 24.04+ | `nexopass-gui_<version>_amd64.deb` |
+| Fedora | `nexopass-gui-<version>-1.x86_64.rpm` |
 
-The PC files up to 26.12.02 are the older Java version of the app. The current one is built from source for now, see [Build](#build).
+`SHA256SUMS` lists the checksums. To check that GitHub built a file from this code: `gh attestation verify FILE -R Nexoniarz/NexoPass`.
 
 ## The PC app and the `nexopass` command
 
@@ -79,36 +78,36 @@ src/        the PC app: C++, window made with NTK
   app/        what is unlocked, and the window
 tests/      tests of the PC app
 po/         translations
+packaging/  deb, rpm, Windows installer, and the script that builds the libraries
+resources/  word list, breach list, version
 android/    the Android app (Kotlin)
-shared/     its core and screens, and the word list, breach list and version for all
-desktop/    the older Java PC app, for Windows until the new one is ready there
+shared/     its core and screens
 ```
 
 ## Build
 
 ```
-cmake -B build -G Ninja -DCMAKE_PREFIX_PATH="path/to/botan;path/to/ntk"
+packaging/deps.sh linux deps                # Botan and NTK, pinned versions
+cmake -B build -G Ninja -DCMAKE_PREFIX_PATH="$PWD/deps"
 cmake --build build                         # build/nexopass-gui
 ctest --test-dir build -j8                  # passwords must match the script
 ```
 
-You need a C++20 compiler, CMake, gettext, zlib, Botan 3, libcurl and a current [NTK](https://github.com/Nexoniarz/novatoolkit). `-DNEXOPASS_GUI=OFF` leaves out the window and NTK, `-DNEXOPASS_SANITIZE=ON` adds AddressSanitizer and UBSan. The TPM tests use `swtpm`, never the computer's own chip.
+You need a C++20 compiler, CMake, Ninja, gettext, zlib, libcurl and what [NTK](https://github.com/Nexoniarz/novatoolkit) needs; the exact packages are in [build.yml](.github/workflows/build.yml). `-DNEXOPASS_GUI=OFF` leaves out the window and NTK, `-DNEXOPASS_SANITIZE=ON` adds AddressSanitizer and UBSan. The TPM tests use `swtpm`, never the computer's own chip.
 
 ```
 ./gradlew :android:assembleRelease          # APK
-./gradlew :desktop:packageMsi               # the older PC app, on Windows
-./gradlew :desktop:test
 ```
 
 ## Releases
 
-Set the version in [nexopass-version.txt](shared/resources/nexopass-version.txt). Use two digits each for the year, month and release number. For example, `26.12.01` is a regular release. Its first two patches are `26.12.01.01` and `26.12.01.02`.
+Set the version in [nexopass-version.txt](resources/nexopass-version.txt). Use two digits each for the year, month and release number. For example, `26.12.01` is a regular release. Its first two patches are `26.12.01.01` and `26.12.01.02`.
 
-Push a matching tag such as `v26.12.01` to publish through GitHub Actions. The workflow tests the desktop app on Linux and Windows, opens the packaged Windows app and requires the Android signing key for releases. Native installers use three numeric fields internally, so `26.12.01.02` becomes `26.12.102` in the package manager.
+Push a matching tag such as `v26.12.01` to publish through GitHub Actions. The workflow runs the tests on Linux and Windows, installs every package, opens the window, and requires the Android signing key for releases. On Windows the installer must replace the version before it. Installers use three numeric fields internally, so `26.12.01.02` becomes `26.12.102` there.
 
 ## Compatibility
 
-`src/core/passwords.cc` and `shared/src/.../core/Core.kt` must stay byte-for-byte compatible with the script: same Argon2id parameters, salts, word list (EFF Large Wordlist, checked by SHA-256), site-name rules and password layout. `tests/test_core.cc` and `CompatibilityTest` hold values produced by the script; changing any of them changes every password.
+`src/core/passwords.cc` and `shared/src/.../core/Core.kt` must stay byte-for-byte compatible with the script: same Argon2id parameters, salts, word list (EFF Large Wordlist, checked by SHA-256), site-name rules and password layout. `tests/test_core.cc` holds values produced by the script; changing any of them changes every password.
 
 ## License
 

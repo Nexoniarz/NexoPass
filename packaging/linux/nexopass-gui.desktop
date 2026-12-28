@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=NexoPass
+GenericName=Password generator
+GenericName[pl]=Generator haseł
+Comment=Passwords made from a master, nothing stored in plain text
+Comment[pl]=Hasła tworzone z mastera, nic nie jest zapisane jawnym tekstem
+Exec=nexopass-gui
+Icon=nexopass-gui
+Terminal=false
+Categories=Utility;Security;
+StartupWMClass=NexoPass

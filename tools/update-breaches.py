@@ -20,6 +20,6 @@ for report in reports:
 if not latest:
     raise ValueError("No matching reports")
 stamp = max(datetime.date.fromisoformat(r["ModifiedDate"][:10]) for r in reports)
-out = Path(__file__).resolve().parents[1] / "shared/resources/breaches.tsv"
+out = Path(__file__).resolve().parents[1] / "resources/breaches.tsv"
 out.write_text(f"{stamp}\n" + "".join(f"{d}\t{latest[d]}\n" for d in sorted(latest)), encoding="utf-8")
 print(f"{len(latest)} domains, latest catalogue change {stamp}")
