@@ -177,9 +177,9 @@ class DesktopPlatform : Platform {
     }
 
     @Composable
-    override fun rememberExport(content: () -> ByteArray, onDone: (Boolean) -> Unit): (String) -> Unit {
+    override fun rememberExport(onDone: (Boolean) -> Unit): (String, ByteArray) -> Unit {
         val scope = rememberCoroutineScope()
-        return { name ->
+        return { name, content ->
             val d = FileDialog(window, "Export site list", FileDialog.SAVE).apply {
                 file = name
                 isVisible = true
@@ -187,7 +187,7 @@ class DesktopPlatform : Platform {
             if (d.file != null) {
                 val target = File(d.directory, d.file)
                 scope.launch {
-                    val ok = withContext(Dispatchers.IO) { runCatching { writeAtomically(target, content()) }.isSuccess }
+                    val ok = withContext(Dispatchers.IO) { runCatching { writeAtomically(target, content) }.isSuccess }
                     onDone(ok)
                 }
             }

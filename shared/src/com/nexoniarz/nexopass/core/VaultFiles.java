@@ -2,17 +2,49 @@ package com.nexoniarz.nexopass.core;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
+import static java.nio.file.StandardOpenOption.CREATE;
+import static java.nio.file.StandardOpenOption.READ;
+import static java.nio.file.StandardOpenOption.WRITE;
 
 /** Filesystem operations shared by the Android and desktop vaults. */
 public final class VaultFiles {
     private VaultFiles() {}
 
     public enum Migration { NONE, MOVED, BLOCKED }
+
+    public interface Change<T> {
+        T run() throws IOException;
+    }
+
+    /**
+     * Runs a read-change-write cycle while no other NexoPass window does the same.
+     * The lock file stays: deleting it would let two processes lock different files.
+     */
+    public static synchronized <T> T locked(File file, Change<T> change) throws IOException {
+        Path target = file.toPath().toAbsolutePath();
+        Files.createDirectories(target.getParent());
+        try (FileChannel channel = FileChannel.open(target.resolveSibling(file.getName() + ".lock"), CREATE, READ, WRITE);
+             FileLock lock = channel.lock()) {
+            return change.run();
+        }
+    }
+
+    /** Puts the bytes on the disk itself, so a power cut can't leave an empty file behind the rename. */
+    private static void writeDurably(Path path, byte[] bytes) throws IOException {
+        try (FileChannel channel = FileChannel.open(path, WRITE)) {
+            ByteBuffer data = ByteBuffer.wrap(bytes);
+            while (data.hasRemaining()) channel.write(data);
+            channel.force(true);
+        }
+    }
 
     public static Migration migrate(File old, File accounts) {
         if (!old.isFile()) return Migration.NONE;
@@ -43,7 +75,7 @@ public final class VaultFiles {
         Path dir = Files.createDirectories(target.getParent());
         Path tmp = Files.createTempFile(dir, "vault-", ".tmp");
         try {
-            Files.write(tmp, bytes);
+            writeDurably(tmp, bytes);
             if (createOnly) {
                 Files.move(tmp, target);
                 return;

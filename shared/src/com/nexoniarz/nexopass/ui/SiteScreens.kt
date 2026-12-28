@@ -302,6 +302,14 @@ fun AddScreen(session: Session, onBack: () -> Unit, onOpen: (Rec) -> Unit) {
                     isError = site.isNotBlank() && normSite == null,
                     shape = MaterialTheme.shapes.medium,
                 )
+                NexoPass.distinctSite(site)?.let { distinct ->
+                    Text(
+                        "Unrelated sites also shorten to \"$normSite\" and would get the same password for the same login.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    TextButton(onClick = { site = distinct }) { Text("Use \"$distinct\" instead") }
+                }
                 OutlinedTextField(
                     user, { user = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Account name (optional)") },

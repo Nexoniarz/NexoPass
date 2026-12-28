@@ -30,12 +30,18 @@ dependencies {
     implementation(compose.material3)
     implementation(compose.materialIconsExtended)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
-    implementation("org.bouncycastle:bcprov-jdk18on:1.79")
-    implementation("org.bouncycastle:bcpg-jdk18on:1.79")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
+    implementation("org.bouncycastle:bcpg-jdk18on:1.87")
     testImplementation(kotlin("test"))
 }
 
-tasks.test { maxHeapSize = "1g" }
+tasks.test {
+    maxHeapSize = "1g"
+    // Tests must never see the accounts of whoever runs them.
+    val home = layout.buildDirectory.dir("nexopass-test").get().asFile
+    environment("NEXOPASS_HOME", home.path)
+    environment("NEXOPASS_CONFIG", home.resolve("config").path)
+}
 
 compose.desktop {
     application {

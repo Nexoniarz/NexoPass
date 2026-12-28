@@ -40,6 +40,8 @@ class AppState(val platform: Platform, val words: List<String>) {
     var migrated by mutableStateOf(platform.migration == VaultFiles.Migration.MOVED)
         private set
     var firstRunCheck by mutableStateOf<String?>(null)
+    /** Accounts whose site list came back from the backup; the user is told once. */
+    var restored by mutableStateOf<String?>(null)
 
     private var keyring: MutableMap<String, Unlocked> = LinkedHashMap()
     private var innerKey: ByteArray? = null
@@ -70,17 +72,20 @@ class AppState(val platform: Platform, val words: List<String>) {
 
     /**
      * Opens an account with its master (recovery, update, or an account not in
-     * the keyring yet). Slow. False when the master doesn't open it.
+     * the keyring yet). Slow. Anything but OK and RESTORED means it stays closed.
      */
-    fun unlockWithMaster(name: String, master: ByteArray): Boolean {
+    fun unlockWithMaster(name: String, master: ByteArray): Vault.Opened {
         val u = Unlocked(NexoPass.vaultKey(master), master)
-        if (!vault(name, u.vaultKey).load()) return false
+        val known = keyring[name]?.vaultKey?.contentEquals(u.vaultKey) == true
+        val opened = vault(name, u.vaultKey).open(known)
+        if (opened == Vault.Opened.RESTORED) restored = name
+        if (opened != Vault.Opened.OK && opened != Vault.Opened.RESTORED) return opened
         keyring[name] = u
         if (innerKey == null) needsAppSetup = true else saveKeyring()
         needsMaster = null
         open(name, u)
         appUnlocked = true
-        return true
+        return opened
     }
 
     /** New account: empty vault, master into the keyring. Slow. */
@@ -106,7 +111,11 @@ class AppState(val platform: Platform, val words: List<String>) {
 
     private fun open(name: String, u: Unlocked): Boolean {
         val s = Session(name, vault(name, u.vaultKey.copyOf()), words, prefs, u.master, breaches)
-        if (!s.load()) return false
+        when (s.open()) {
+            Vault.Opened.OK -> {}
+            Vault.Opened.RESTORED -> restored = name
+            else -> return false
+        }
         session?.close()
         session = s
         prefs.currentAccount = name
@@ -116,6 +125,11 @@ class AppState(val platform: Platform, val words: List<String>) {
     /** Slow (Argon2). */
     fun setupApp(method: String, secret: String) {
         innerKey = lock.setup(method, secret, keyring)
+    }
+
+    /** The unlock used a method that is no longer offered: a new one must be set before anything else. */
+    fun requireNewUnlock() {
+        needsAppSetup = true
     }
 
     fun finishAppSetup() {
@@ -212,18 +226,25 @@ class Session(val name: String, private val vault: Vault, val words: List<String
         choices = next
     }
 
-    fun load(): Boolean {
-        if (!vault.load()) return false
+    @Volatile private var closed = false
+
+    fun load() = open().let { it == Vault.Opened.OK || it == Vault.Opened.RESTORED }
+
+    fun open(): Vault.Opened {
+        // The keyring's keys have opened this vault before, so a failure means damage.
+        val opened = vault.open(keyIsRight = true)
+        if (opened != Vault.Opened.OK && opened != Vault.Opened.RESTORED) return opened
         try {
             choices = vault.options.read()
         } catch (_: java.io.IOException) {
             optionsUnavailable = true
         }
         records = vault.records.toList()
-        return true
+        return opened
     }
 
     fun close() {
+        closed = true
         master.fill(0)
         cache.clear()
     }
@@ -241,12 +262,24 @@ class Session(val name: String, private val vault: Vault, val words: List<String
     fun remove(r: Rec) = edit { remove(r); r }
     fun removeVersion(r: Rec) = edit { removeVersion(r); r }
 
-    /** Encrypted copy of the site list; slow (Argon2). */
-    fun exportBytes(): ByteArray =
-        Export.encrypt(NexoPass.exportPassphrase(master), Vault.text(vault.records).toByteArray())
+    /**
+     * Encrypted copy of the site list; slow (Argon2). Closing wipes the master, and
+     * an export made with a wiped one would never open, so it is checked before and after.
+     */
+    fun exportBytes(): ByteArray {
+        failIfClosed()
+        val passphrase = NexoPass.exportPassphrase(master)
+        failIfClosed()
+        return Export.encrypt(passphrase, Vault.text(vault.records).toByteArray())
+    }
+
+    private fun failIfClosed() {
+        if (closed) throw java.io.IOException("The account is locked")
+    }
 
     /** Merges an export into the list. Number of new entries, or null if it doesn't open. Slow. */
     fun importBytes(data: ByteArray): Int? {
+        failIfClosed()
         val plain = Export.decrypt(NexoPass.exportPassphrase(master), data) ?: return null
         val n = vault.mergeIn(Vault.parse(plain.decodeToString()))
         records = vault.records.toList()

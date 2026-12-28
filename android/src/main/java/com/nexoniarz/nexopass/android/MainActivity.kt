@@ -21,7 +21,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -37,7 +40,9 @@ import com.nexoniarz.nexopass.core.NexoPass
 import com.nexoniarz.nexopass.ui.App
 import com.nexoniarz.nexopass.ui.NexoTheme
 import com.nexoniarz.nexopass.ui.ParticleBackground
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -71,7 +76,10 @@ class MainActivity : FragmentActivity() {
 
 private class SharedPrefsKV(private val sp: SharedPreferences) : KeyValue {
     override fun getInt(key: String, def: Int) = sp.getInt(key, def)
-    override fun putInt(key: String, value: Int) = sp.edit().putInt(key, value).apply()
+    // commit, not apply: the wrong-attempt counter must be on the disk before the answer is shown.
+    override fun putInt(key: String, value: Int) {
+        sp.edit().putInt(key, value).commit()
+    }
     override fun getString(key: String, def: String) = sp.getString(key, def) ?: def
     override fun putString(key: String, value: String) = sp.edit().putString(key, value).apply()
     override fun getBool(key: String, def: Boolean) = sp.getBoolean(key, def)
@@ -79,6 +87,7 @@ private class SharedPrefsKV(private val sp: SharedPreferences) : KeyValue {
 }
 
 class AndroidPlatform(private val activity: FragmentActivity) : Platform {
+    private val files = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     override val prefs = Prefs(SharedPrefsKV(activity.getSharedPreferences("nexopass", Context.MODE_PRIVATE)))
     override val accountsDir = File(activity.filesDir, "accounts")
     override val codec = AesVaultCodec
@@ -97,6 +106,8 @@ class AndroidPlatform(private val activity: FragmentActivity) : Platform {
 
     override val animationsEnabled =
         Settings.Global.getFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+
+    override val blocksScreenshots = activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0
 
     /** Copies without a clipboard preview or keyboard history, and clears it after [seconds]. */
     override fun copySecret(text: String, seconds: Int) {
@@ -137,18 +148,23 @@ class AndroidPlatform(private val activity: FragmentActivity) : Platform {
     }
 
     @Composable
-    override fun rememberExport(content: () -> ByteArray, onDone: (Boolean) -> Unit): (String) -> Unit {
-        val scope = rememberCoroutineScope()
+    override fun rememberExport(onDone: (Boolean) -> Unit): (String, ByteArray) -> Unit {
+        var pending by remember { mutableStateOf<ByteArray?>(null) }
         val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pgp-encrypted")) { uri ->
+            val bytes = pending
+            pending = null
             if (uri == null) return@rememberLauncherForActivityResult
-            scope.launch {
-                val ok = withContext(Dispatchers.IO) {
-                    runCatching { activity.contentResolver.openOutputStream(uri)!!.use { it.write(content()) } }.isSuccess
-                }
-                onDone(ok)
+            // Not the screen's scope: auto-lock may close the screen before the file is written.
+            files.launch {
+                val ok = bytes != null &&
+                    runCatching { activity.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) } }.isSuccess
+                withContext(Dispatchers.Main) { onDone(ok) }
             }
         }
-        return { launcher.launch(it) }
+        return { name, content ->
+            pending = content
+            launcher.launch(name)
+        }
     }
 
     @Composable

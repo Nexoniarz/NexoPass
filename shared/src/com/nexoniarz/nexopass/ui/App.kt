@@ -22,6 +22,14 @@ fun App(app: AppState) {
         } else {
             UnlockedApp(app)
         }
+        app.restored?.let { name ->
+            AlertDialog(
+                onDismissRequest = { app.restored = null },
+                title = { Text("Site list restored") },
+                text = { Text("The site list of '$name' was damaged, so NexoPass went back to the previous copy. Your last change may be missing. The damaged file was kept.") },
+                confirmButton = { TextButton(onClick = { app.restored = null }) { Text("OK") } },
+            )
+        }
     }
 }
 

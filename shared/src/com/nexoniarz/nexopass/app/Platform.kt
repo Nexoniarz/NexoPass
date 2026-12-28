@@ -14,6 +14,8 @@ sealed interface UnlockResult {
     class Wrong(val attemptsLeft: Int) : UnlockResult
     /** Too many wrong attempts (or the stored data is gone): recover with a master. */
     object Wiped : UnlockResult
+    /** The system's key store didn't answer. Nothing was counted or deleted; trying again may work. */
+    object Unavailable : UnlockResult
 }
 
 /**
@@ -26,6 +28,8 @@ interface AppLock {
     val method: String
     /** Methods this platform offers, best first. */
     val methods: List<String>
+    /** The stored unlock uses a method that is no longer offered (a PIN on the PC). */
+    val outdated: Boolean get() = isSet && method !in methods
     /** Why [secret] is not acceptable for [method], or null. */
     fun problem(method: String, secret: String): String?
 
@@ -62,13 +66,14 @@ interface Platform {
     fun resource(name: String): ByteArray
     fun copySecret(text: String, seconds: Int)
     val animationsEnabled: Boolean
+    val blocksScreenshots: Boolean get() = false
 
     @Composable fun BackHandler(enabled: Boolean, onBack: () -> Unit)
     /** Locks the app after the configured time away. */
     @Composable fun AutoLock(app: AppState)
     @Composable fun VaultShortcuts(onSearch: () -> Unit, onAdd: () -> Unit) {}
-    /** Returns a function that asks where to save, then writes [content]. */
-    @Composable fun rememberExport(content: () -> ByteArray, onDone: (Boolean) -> Unit): (suggestedName: String) -> Unit
+    /** Returns a function that asks where to save the given bytes under a suggested name. */
+    @Composable fun rememberExport(onDone: (Boolean) -> Unit): (suggestedName: String, content: ByteArray) -> Unit
     /** Returns a function that asks for a file and passes its bytes (null if none/unreadable). */
     @Composable fun rememberImport(onBytes: (ByteArray?) -> Unit): () -> Unit
 }

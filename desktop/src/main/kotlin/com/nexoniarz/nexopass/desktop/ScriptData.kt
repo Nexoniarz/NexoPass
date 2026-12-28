@@ -7,6 +7,7 @@ import com.nexoniarz.nexopass.app.UnlockResult
 import com.nexoniarz.nexopass.app.Unlocked
 import com.nexoniarz.nexopass.core.Export
 import com.nexoniarz.nexopass.core.NexoPass
+import com.nexoniarz.nexopass.core.VaultFiles
 import com.nexoniarz.nexopass.core.hex
 import java.io.File
 import java.nio.file.Files
@@ -104,12 +105,17 @@ class ScriptLock(private val prefs: Prefs) : AppLock {
 
     override val isSet get() = keyringFile.exists() && metaFile.exists()
     override val method get() = if (isSet) meta()["method"] ?: "password" else "none"
-    override val methods = listOf("password", "pin")
+    // No PIN: the keyring holds the masters, and a copied file can be guessed without any limit.
+    override val methods = listOf("password")
 
-    override fun problem(method: String, secret: String) = when (method) {
-        "pin" -> if (!secret.matches(Regex("[0-9]{6,32}"))) "A PIN is 6 to 32 digits (this PC has no TPM chip, so short PINs are weak)." else null
-        else -> if (secret.length < 8) "Use at least 8 characters." else null
+    override fun problem(method: String, secret: String) = when {
+        secret.length < 8 -> "Use at least 8 characters."
+        secret.all { it in '0'..'9' } -> "Digits alone are easy to guess. Add letters or words."
+        else -> null
     }
+
+    /** Accounts this window has seen in the keyring, to tell a removed one from one added elsewhere. */
+    private var known = emptySet<String>()
 
     private fun meta() = readKeyValues(metaFile)
 
@@ -124,20 +130,38 @@ class ScriptLock(private val prefs: Prefs) : AppLock {
         val salt = hex(ByteArray(16).also { SecureRandom().nextBytes(it) })
         val k = key(secret, salt)
         writeMeta(method, salt, 0)
-        save(k, keyring)
+        write(k, masters(keyring))
         return k
     }
 
-    override fun save(innerKey: ByteArray, keyring: Map<String, Unlocked>) {
-        val text = keyring.entries.joinToString("") { (name, u) -> name + "\u001f" + u.master.decodeToString() + "\n" }
+    /** Keeps accounts that the script added to the file after this window read it. */
+    override fun save(innerKey: ByteArray, keyring: Map<String, Unlocked>) = VaultFiles.locked(keyringFile) {
+        val mine = masters(keyring)
+        val added = read(innerKey).orEmpty().filterKeys { it !in known && it !in mine }
+        write(innerKey, added + mine)
+    }
+
+    private fun masters(keyring: Map<String, Unlocked>) = keyring.mapValues { it.value.master.decodeToString() }
+
+    private fun write(innerKey: ByteArray, masters: Map<String, String>) {
+        val text = masters.entries.joinToString("") { (name, master) -> name + "\u001f" + master + "\n" }
         writeAtomically(keyringFile, Export.encrypt(innerKey.decodeToString().toCharArray(), text.toByteArray()))
+        known = known + masters.keys
+    }
+
+    /** Account name to master, or null when the key is wrong. */
+    private fun read(innerKey: ByteArray): Map<String, String>? {
+        if (!keyringFile.isFile) return null
+        val plain = Export.decrypt(innerKey.decodeToString().toCharArray(), keyringFile.readBytes()) ?: return null
+        return plain.decodeToString().lines().filter { '\u001f' in it }
+            .associate { it.substringBefore('\u001f') to it.substringAfter('\u001f') }
     }
 
     override fun unlock(secret: String): UnlockResult {
         val m = meta()
         val k = key(secret, m["salt"] ?: "")
-        val plain = Export.decrypt(k.decodeToString().toCharArray(), keyringFile.readBytes())
-        if (plain == null) {
+        val masters = read(k)
+        if (masters == null) {
             val failed = (m["failed"]?.toIntOrNull() ?: 0) + 1
             val left = prefs.maxAttempts - failed
             if (left <= 0) {
@@ -150,10 +174,11 @@ class ScriptLock(private val prefs: Prefs) : AppLock {
         writeMeta(m["method"] ?: "password", m["salt"] ?: "", 0)
         // Vault keys aren't stored: derive them (a fraction of a second each).
         val keyring = LinkedHashMap<String, Unlocked>()
-        plain.decodeToString().lines().filter { '\u001f' in it }.forEach { line ->
-            val master = line.substringAfter('\u001f').toByteArray()
-            keyring[line.substringBefore('\u001f')] = Unlocked(NexoPass.vaultKey(master), master)
+        masters.forEach { (name, text) ->
+            val master = text.toByteArray()
+            keyring[name] = Unlocked(NexoPass.vaultKey(master), master)
         }
+        known = masters.keys
         return UnlockResult.Ok(k, keyring)
     }
 

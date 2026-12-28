@@ -13,6 +13,9 @@ class SiteOptions(private val file: File, private val vaultKey: ByteArray) {
         doFinal("nexopass:site-options:v1".toByteArray())
     }
 
+    /** True when the file is there and this key opens it. */
+    fun opens() = file.isFile && AesVaultCodec.decode(key(), file.readBytes()) != null
+
     fun read(): Set<String> {
         if (!file.exists()) return emptySet()
         val text = AesVaultCodec.decode(key(), file.readBytes()) ?: throw IOException("Unreadable site options")

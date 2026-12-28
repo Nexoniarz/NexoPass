@@ -11,6 +11,7 @@ import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
+import android.util.Log
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
@@ -18,7 +19,9 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import java.io.File
+import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.ProviderException
 import java.security.SecureRandom
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
@@ -88,12 +91,14 @@ class AndroidLock(private val activity: FragmentActivity, dir: File, private val
     /** Slow (Argon2), run off the main thread. */
     override fun unlock(secret: String): UnlockResult {
         val data = quickFile.readBytes()
-        val inner = outer(data) ?: run { wipe(); return UnlockResult.Wiped }
+        // The key store sometimes fails for a moment. Only wrong secrets may remove the unlock.
+        val inner = outer(data) ?: return UnlockResult.Unavailable
+        // Counted before the check, so killing the app doesn't give free guesses.
+        prefs.failedAttempts += 1
         val key = innerKey(secret, data.copyOfRange(0, 16))
         val plain = try {
             gcm(Cipher.DECRYPT_MODE, key, inner)
         } catch (e: AEADBadTagException) {
-            prefs.failedAttempts += 1
             val left = prefs.maxAttempts - prefs.failedAttempts
             if (left <= 0) {
                 wipe()
@@ -169,13 +174,19 @@ class AndroidLock(private val activity: FragmentActivity, dir: File, private val
         check(tmp.renameTo(quickFile)) { "Could not save the app unlock" }
     }
 
-    /** Removes the hardware layer; null if the hardware key is gone. */
+    /** Removes the hardware layer; null if the hardware key is gone or the key store fails. */
     private fun outer(data: ByteArray): ByteArray? = try {
         Cipher.getInstance(GCM).run {
-            init(Cipher.DECRYPT_MODE, keystoreKey(ALIAS_QUICK, null), GCMParameterSpec(128, data, 16, 12))
+            // Never make a new key here: it couldn't open the file anyway.
+            val key = KeyStore.getInstance(KEYSTORE).apply { load(null) }.getKey(ALIAS_QUICK, null) ?: return null
+            init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, data, 16, 12))
             doFinal(data, 28, data.size - 28)
         }
-    } catch (e: Exception) {
+    } catch (e: GeneralSecurityException) {
+        Log.w(TAG, "Key store failed", e)
+        null
+    } catch (e: ProviderException) {
+        Log.w(TAG, "Key store failed", e)
         null
     }
 
@@ -264,6 +275,7 @@ class AndroidLock(private val activity: FragmentActivity, dir: File, private val
     }
 
     companion object {
+        private const val TAG = "NexoPass"
         private const val KEYSTORE = "AndroidKeyStore"
         private const val GCM = "AES/GCM/NoPadding"
         private const val ALIAS_QUICK = "nexopass.quick"

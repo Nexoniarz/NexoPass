@@ -266,9 +266,9 @@ fun AccountMasterScreen(app: AppState, name: String, onAddAccount: () -> Unit) {
                 busy = true
                 error = null
                 scope.launch {
-                    val ok = withContext(Dispatchers.Default) { app.unlockWithMaster(name, m.toByteArray()) }
+                    val opened = withContext(Dispatchers.Default) { app.unlockWithMaster(name, m.toByteArray()) }
                     busy = false
-                    if (!ok) error = "That master doesn't open '$name'."
+                    error = openProblem(opened, name)
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }

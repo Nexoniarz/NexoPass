@@ -71,6 +71,6 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     // biometric pulls an old fragment that breaks file pickers (requestCode crash)
     implementation("androidx.fragment:fragment-ktx:1.8.5")
-    implementation("org.bouncycastle:bcprov-jdk18on:1.79")
-    implementation("org.bouncycastle:bcpg-jdk18on:1.79")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
+    implementation("org.bouncycastle:bcpg-jdk18on:1.87")
 }

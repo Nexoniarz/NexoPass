@@ -3,6 +3,7 @@ package com.nexoniarz.nexopass.core
 import org.bouncycastle.crypto.generators.Argon2BytesGenerator
 import org.bouncycastle.crypto.params.Argon2Parameters
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.LocalDate
@@ -73,6 +74,31 @@ object NexoPass {
             else -> l[0]
         }
         return s.takeIf { it.isNotEmpty() && it.all { c -> c in 'a'..'z' || c in '0'..'9' || c == '-' } }
+    }
+
+    /** Second-level labels that many unrelated owners share, and hosts that give subdomains to anyone. */
+    private val SHARED_LABELS = setOf("com", "co", "org", "edu", "net", "gov", "ac", "or", "ne", "go", "info", "biz")
+    private val SHARED_HOSTS = setOf(
+        "github.io", "gitlab.io", "pages.dev", "workers.dev", "netlify.app", "vercel.app", "herokuapp.com",
+        "blogspot.com", "wordpress.com", "web.app", "firebaseapp.com", "duckdns.org",
+    )
+
+    /**
+     * Some addresses shorten to a name that unrelated sites share: bank.co.nz and
+     * forum.co.nz are both "co". The rules can't change without changing existing
+     * passwords, so this returns a distinct name to offer ("bank-co-nz"), or null.
+     */
+    fun distinctSite(raw: String): String? {
+        val short = normalizeSite(raw) ?: return null
+        var host = asciiLower(raw).trim(::isAsciiSpace).substringAfter("://")
+        host = host.takeWhile { it != '/' && it != '?' && it != '#' }
+        host = host.substringAfterLast('@').substringBefore(':').removePrefix("www.").removeSuffix(".")
+        val labels = host.split('.')
+        if (labels.size < 2) return null
+        val address = labels.size == 4 && labels.all { l -> l.toIntOrNull() in 0..255 }
+        val shared = labels.size >= 3 && (short in SHARED_LABELS || labels.takeLast(2).joinToString(".") in SHARED_HOSTS)
+        if (!address && !shared) return null
+        return labels.joinToString("-").takeIf { normalizeSite(it) == it }
     }
 
     /** Lowercase per code point, like the script's towlower(). */
@@ -275,23 +301,73 @@ fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
 class Vault(private val file: File, private val key: ByteArray, private val codec: VaultCodec) {
     val records = mutableListOf<Rec>()
     val options = SiteOptions(File(file.parentFile, "site-options.bin"), key)
+    private val backup = File(file.path + ".bak")
 
-    /** Returns false when the key is wrong (or the file is damaged). */
-    fun load(): Boolean {
+    enum class Opened {
+        OK,
+        /** The file was damaged; the previous version was put back. */
+        RESTORED,
+        /** The key is right, but neither the file nor its backup can be read. */
+        DAMAGED,
+        WRONG_KEY,
+        MISSING,
+    }
+
+    /** True when the site list is open, from the file or from its backup. */
+    fun load() = open().let { it == Opened.OK || it == Opened.RESTORED }
+
+    /**
+     * A wrong key and a damaged file look the same to the cipher. They are told
+     * apart by the other files under the same key: if one of them opens, the
+     * key is right. [keyIsRight] is for a key that is known to be good.
+     */
+    fun open(keyIsRight: Boolean = false): Opened {
         records.clear()
-        if (!file.exists()) return false
-        val text = codec.decode(key, file.readBytes()) ?: return false
-        records += parse(text)
-        return true
+        if (!file.exists() && !backup.isFile) return Opened.MISSING
+        read(file)?.let {
+            records += it
+            return Opened.OK
+        }
+        val old = read(backup)
+        if (old != null) {
+            restoreBackup()
+            records += old
+            return Opened.RESTORED
+        }
+        return if (keyIsRight || options.opens()) Opened.DAMAGED else Opened.WRONG_KEY
+    }
+
+    private fun read(f: File) = if (f.isFile) codec.decode(key, f.readBytes())?.let(::parse) else null
+
+    /** Keeps the damaged file aside: the next save would otherwise replace the good backup with it. */
+    private fun restoreBackup() = VaultFiles.locked(file) {
+        if (file.exists()) {
+            java.nio.file.Files.move(file.toPath(), File(file.path + ".damaged").toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+        VaultFiles.write(file, backup.readBytes(), true)
     }
 
     fun create() = VaultFiles.write(file, codec.encode(key, text(emptyList())), true)
 
-    private fun commit(next: List<Rec>) {
+    /**
+     * Applies one change to what is on the disk now, not to what was read at
+     * unlock: another window or the script may have saved in the meantime.
+     */
+    private fun <T> edit(change: (List<Rec>) -> Pair<List<Rec>, T>): T = VaultFiles.locked(file) {
+        val latest = if (file.exists()) {
+            read(file) ?: throw IOException("The site list on the disk can't be read")
+        } else {
+            records.toList()
+        }
+        val (next, result) = change(latest)
         VaultFiles.write(file, codec.encode(key, text(next)), false)
         records.clear()
         records += next
+        result
     }
+
+    private fun changedElsewhere(): Nothing = throw IOException("The entry was changed by another window")
 
     fun current(site: String, user: String) = records.firstOrNull { it.site == site && it.user == user && it.current }
 
@@ -300,35 +376,36 @@ class Vault(private val file: File, private val key: ByteArray, private val code
     fun history(site: String, user: String) =
         records.filter { it.site == site && it.user == user }.sortedBy { it.version }
 
-    fun add(site: String, user: String, version: Int, mode: String): Rec {
-        check(current(site, user) == null) { "Already on the list" }
-        return Rec(site, user, version, mode, today()).also { commit(records + it) }
+    fun add(site: String, user: String, version: Int, mode: String): Rec = edit { list ->
+        if (list.any { it.site == site && it.user == user && it.current }) changedElsewhere()
+        val r = Rec(site, user, version, mode, today())
+        list + r to r
     }
 
-    fun rotate(old: Rec, newMode: String = old.mode): Rec {
-        val i = records.indexOf(old)
-        check(i >= 0 && old.current)
-        val next = records.toMutableList()
+    fun rotate(old: Rec, newMode: String = old.mode): Rec = edit { list ->
+        val i = list.indexOf(old)
+        if (i < 0 || !old.current) changedElsewhere()
+        val next = list.toMutableList()
         next[i] = old.copy(until = today())
-        return Rec(old.site, old.user, old.version + 1, newMode, today()).also { commit(next + it) }
+        val r = Rec(old.site, old.user, old.version + 1, newMode, today())
+        next + r to r
     }
 
     /** Deletes one archived version; the current one stays. */
     fun removeVersion(r: Rec) {
         check(!r.current)
-        commit(records - r)
+        edit { list -> list - r to Unit }
     }
 
     fun remove(r: Rec) {
-        commit(records.filterNot { it.same(r) })
+        edit { list -> list.filterNot { it.same(r) } to Unit }
     }
 
     /** Adds what [other] knows; returns how many site versions were new. */
-    fun mergeIn(other: List<Rec>): Int {
-        val before = records.map { Triple(it.site, it.user, it.version) }.toSet()
-        val merged = merge(records, other)
-        commit(merged)
-        return merged.count { Triple(it.site, it.user, it.version) !in before }
+    fun mergeIn(other: List<Rec>): Int = edit { list ->
+        val before = list.map { Triple(it.site, it.user, it.version) }.toSet()
+        val merged = merge(list, other)
+        merged to merged.count { Triple(it.site, it.user, it.version) !in before }
     }
 
     private fun today() = LocalDate.now().toString()

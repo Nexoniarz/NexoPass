@@ -57,7 +57,7 @@ fun SettingsScreen(app: AppState, session: Session, onBack: () -> Unit) {
     val method = prefs.quickMethod.let { quick.method }
     val bio = prefs.bioMode.let { quick.bioMode }
 
-    val exportLauncher = platform.rememberExport({ session.exportBytes() }) { ok ->
+    val exportLauncher = platform.rememberExport { ok ->
         toast(if (ok) "Exported. It opens only with this account's master, on the phone or the PC." else "Export failed.")
     }
     val importLauncher = platform.rememberImport { bytes ->
@@ -78,7 +78,21 @@ fun SettingsScreen(app: AppState, session: Session, onBack: () -> Unit) {
             toast(if (n == null) "Can't open it: exported from another account (different master), or not a NexoPass export." else "Imported: $n new entr${if (n == 1) "y" else "ies"}.")
         }
     }
-    fun exportNow() = exportLauncher("nexopass-${session.name}-${LocalDate.now()}.pgp")
+    // Encrypted before the file dialog opens: the app may lock while it is open.
+    fun exportNow() {
+        busy = true
+        scope.launch {
+            val bytes = try {
+                withContext(Dispatchers.Default) { session.exportBytes() }
+            } catch (e: java.io.IOException) {
+                toast("Export failed.")
+                return@launch
+            } finally {
+                busy = false
+            }
+            exportLauncher("nexopass-${session.name}-${LocalDate.now()}.pgp", bytes)
+        }
+    }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -267,7 +281,7 @@ fun SettingsScreen(app: AppState, session: Session, onBack: () -> Unit) {
                 Column {
                     Text(m, fontFamily = FontFamily.Monospace, fontSize = 20.sp, lineHeight = 30.sp)
                     Text(
-                        "Make sure nobody is looking. Screenshots are blocked.",
+                        "Make sure nobody is looking." + if (platform.blocksScreenshots) " Screenshots are blocked." else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 12.dp),
@@ -308,6 +322,7 @@ private fun VerifyDialog(app: AppState, reason: String, onDismiss: () -> Unit, o
                             is UnlockResult.Ok -> onOk()
                             is UnlockResult.Wrong -> error = "Wrong ${methodName(quick.method)}. ${r.attemptsLeft} attempt(s) left."
                             UnlockResult.Wiped -> app.lock()
+                            UnlockResult.Unavailable -> error = UNAVAILABLE_TEXT
                         }
                     }
                 }
@@ -367,9 +382,9 @@ private fun DetachDialog(app: AppState, name: String, onExport: () -> Unit, onDi
             title = { Text("Detach '$name'?") },
             text = {
                 Text(
-                    "This removes the account from this phone: its site list with the archive and its saved master. " +
+                    "This removes the account from this device: its site list with the archive and its saved master. " +
                         "Your logins keep their passwords and the master can recreate them, but the site list is gone " +
-                        "unless you export it first (or it's still on your PC).",
+                        "unless you export it first (or have it on another device).",
                 )
             },
             confirmButton = { TextButton(onClick = { step = 1 }) { Text("Continue") } },

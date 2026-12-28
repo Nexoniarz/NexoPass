@@ -21,7 +21,7 @@ fun LockScreen(app: AppState) {
     val scope = rememberCoroutineScope()
     val quick = app.lock
     // Without an app unlock (update, too many wrong tries) or on request: a master.
-    var recover by remember { mutableStateOf(!quick.isSet) }
+    var recover by remember { mutableStateOf(!quick.isSet || quick.outdated) }
     var account by remember { mutableStateOf(app.current) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -33,7 +33,11 @@ fun LockScreen(app: AppState) {
         scope.launch {
             val r = withContext(Dispatchers.Default) { quick.unlock(secret) }
             when (r) {
-                is UnlockResult.Ok -> withContext(Dispatchers.Default) { app.unlockApp(r) }
+                is UnlockResult.Ok -> {
+                    val outdated = quick.outdated
+                    withContext(Dispatchers.Default) { app.unlockApp(r) }
+                    if (outdated) app.requireNewUnlock()
+                }
                 is UnlockResult.Wrong -> {
                     attempt++
                     error = "Wrong ${methodName(quick.method)}. ${r.attemptsLeft} attempt(s) left."
@@ -42,6 +46,7 @@ fun LockScreen(app: AppState) {
                     error = "Too many wrong attempts: the app unlock was removed. Recover with your master."
                     recover = true
                 }
+                UnlockResult.Unavailable -> error = UNAVAILABLE_TEXT
             }
             busy = false
         }
@@ -62,9 +67,9 @@ fun LockScreen(app: AppState) {
         busy = true
         error = null
         scope.launch {
-            val ok = withContext(Dispatchers.Default) { app.unlockWithMaster(account, m.toByteArray()) }
+            val opened = withContext(Dispatchers.Default) { app.unlockWithMaster(account, m.toByteArray()) }
             busy = false
-            if (!ok) error = "That master doesn't open '$account'."
+            error = openProblem(opened, account)
         }
     }
 
@@ -89,6 +94,7 @@ fun LockScreen(app: AppState) {
             when {
                 !recover && quick.method == "pattern" -> "Draw your pattern."
                 !recover -> "Enter your ${methodName(quick.method)}."
+                quick.outdated -> "NexoPass on the PC now unlocks with a password, not a ${methodName(quick.method)}. Enter your master, then choose a password."
                 app.migrated -> "NexoPass now has accounts and an app unlock. Enter your master once to set it up."
                 quick.isSet -> "Recover: enter the master of an account, then set a new app unlock."
                 else -> "Enter the master of an account, then choose your app unlock."
@@ -128,10 +134,20 @@ fun LockScreen(app: AppState) {
         }
         if (recover && quick.isSet) {
             TextButton(onClick = { recover = false; error = null }, modifier = Modifier.padding(top = 8.dp)) {
-                Text("Back to ${methodName(quick.method)}")
+                Text(if (quick.outdated) "I don't remember the master: use the ${methodName(quick.method)} one last time" else "Back to ${methodName(quick.method)}")
             }
         }
     }
+}
+
+const val UNAVAILABLE_TEXT = "The phone's secure storage didn't answer. Nothing was removed. Try again, or restart the phone."
+
+/** Why an account didn't open with a master, or null when it did. */
+fun openProblem(opened: Vault.Opened, account: String) = when (opened) {
+    Vault.Opened.OK, Vault.Opened.RESTORED -> null
+    Vault.Opened.WRONG_KEY -> "That master doesn't open '$account'."
+    Vault.Opened.DAMAGED -> "The master is right, but the site list of '$account' is damaged and so is its backup. Import an export into a new account with the same master."
+    Vault.Opened.MISSING -> "The site list of '$account' is missing."
 }
 
 @OptIn(ExperimentalLayoutApi::class)
