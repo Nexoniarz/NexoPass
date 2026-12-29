@@ -143,7 +143,7 @@ jobs:
           mkdir dist
           "$WIX/bin/candle.exe" -nologo -arch x64 "-dVersion=$(packaging/version.sh msi)" -dSource=out/NexoPass -dIcons=packaging/icons \
             -out nexopass.wixobj packaging/windows/nexopass.wxs
-          "$WIX/bin/light.exe" -nologo -out "dist/NexoPass-$v.msi" nexopass.wixobj
+          "$WIX/bin/light.exe" -nologo -spdb -out "dist/NexoPass-$v.msi" nexopass.wixobj
           7z a -tzip "dist/NexoPass-$v-windows-portable.zip" ./out/NexoPass
       - name: Install it over the last Java version, open the window, remove it
         shell: pwsh
