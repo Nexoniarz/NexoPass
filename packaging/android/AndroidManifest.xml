@@ -7,6 +7,7 @@
   <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
   <!-- Only for Have I Been Pwned: sites, logins and passwords are never sent. -->
   <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.USE_BIOMETRIC" />
   <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
   <!-- No backups: the site list stays on the phone, exports are encrypted. -->
   <!-- memtagMode: phones with MTE stop the app at the first wrong memory access. Others ignore it. -->

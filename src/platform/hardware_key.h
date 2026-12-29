@@ -14,6 +14,17 @@
 
 namespace nexopass {
 
+/// What came of asking for a finger.
+enum class Touch {
+  Ok,
+  Cancelled,    ///< by the user or the system: the password is asked for instead
+  Unavailable,  ///< for now, as after too many wrong fingers
+  Gone,         ///< for good: a finger was added, or the screen lock was removed
+};
+struct TouchAnswer { Touch result = Touch::Unavailable; Secret data; };
+/// The texts of the system's question.
+struct TouchPrompt { std::string title, cancel; };
+
 class HardwareKey {
  public:
   virtual ~HardwareKey() = default;
@@ -25,6 +36,15 @@ class HardwareKey {
   virtual Secret unseal(View blob) = 0;
   /// False when the "chip" is only software.
   virtual bool in_hardware() const { return true; }
+
+  // A second key that the chip uses only after a fingerprint, each time.
+  /// False without a reader good enough for keys, or without a finger set up.
+  virtual bool has_touch() const { return false; }
+  /// Makes a new key and encrypts with it. Blocks until the user has answered, never on the main thread.
+  virtual TouchAnswer seal_touch(View, const TouchPrompt &) { return {}; }
+  /// Blocks as well.
+  virtual TouchAnswer unseal_touch(View, const TouchPrompt &) { return {}; }
+  virtual void forget_touch() {}
 
   // The Kotlin phone app kept a layer of its unlock (quick.bin) in the key store.
   virtual std::string old_method() const { return ""; }

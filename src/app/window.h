@@ -66,6 +66,10 @@ class MainWindow : public N_Double_Window {
   /// Asks for the app password, then runs `then`.
   void confirm(const std::string &why, std::function<void()> then);
   void unlocked(Keyring::Result r, bool pin);
+  void unlock_touch();
+  void enable_touch();
+  /// Asks for the finger by itself, once each time the locked app comes to the front.
+  void offer_touch();
   void export_list();
   void import_list();
   void update_breaches(bool asked);
@@ -93,6 +97,7 @@ class MainWindow : public N_Double_Window {
   Records shown_;
   std::string open_site_;
   Idle idle_;
+  int offered_ = 0;  // android_front() when the finger was last asked for, or not needed
 };
 
 }  // namespace nexopass

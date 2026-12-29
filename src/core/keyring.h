@@ -40,7 +40,17 @@ class Keyring {
   /// Opens the old keyring once. The caller then calls create(), which removes it.
   Result unlock_old(const std::string &secret, int max_attempts);
 
-  /// New password for the masters it holds now. Slow. Also removes an old keyring.
+  /// A fingerprint opens it, too. It never replaces the password: the file here
+  /// only holds the password's key, encrypted by the phone's hardware.
+  bool has_touch() const { return hardware_ && exists() && fs::exists(touch_file_) && hardware_->has_touch(); }
+  /// Needs an unlocked keyring. Asks for the finger once.
+  Touch enable_touch(const TouchPrompt &prompt);
+  void disable_touch();
+  /// After Gone the fingerprint is turned off. The password works as before.
+  Touch unlock_touch(const TouchPrompt &prompt);
+
+  /// New password for the masters it holds now. Slow. Also removes an old
+  /// keyring, and turns the fingerprint off: it knows only the last password's key.
   void create(const std::string &password);
   /// Changes one master (or removes it) in the file, keeping what other windows added.
   void set(const std::string &account, std::optional<Secret> master);
@@ -64,7 +74,7 @@ class Keyring {
   Result unlock_quick(const std::string &secret, int max_attempts);
   void remove_old();
 
-  fs::path file_, failed_file_, old_file_, old_meta_, quick_file_, biometric_file_;
+  fs::path file_, failed_file_, old_file_, old_meta_, quick_file_, biometric_file_, touch_file_;
   HardwareKey *hardware_;
   Secret key_;
   Bytes header_;

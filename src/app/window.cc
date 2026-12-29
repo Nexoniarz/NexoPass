@@ -38,6 +38,9 @@ constexpr bool kOnPhone = false;
 constexpr int kFormWidth = 440, kPageWidth = 640;
 constexpr int kRow = 40, kField = 40;
 constexpr double kTickSeconds = 1;
+#ifndef __ANDROID__
+int android_front() { return 0; }  // only phones have a front to come to
+#endif
 constexpr int kMaxFile = 16 << 20;
 
 N_Button *button(const char *label, std::function<void()> action, Relief_Style style = RELIEF_STYLE_KEY) {
@@ -184,6 +187,8 @@ std::string hardware_text(HardwareState s, bool used) {
   return "";
 }
 
+TouchPrompt touch_prompt() { return {n_tr("Unlock NexoPass"), n_tr("Use the password")}; }
+
 fs::path utf8_path(const char *name) {
   const std::string_view s(name);
   return fs::path(std::u8string(s.begin(), s.end()));
@@ -223,6 +228,7 @@ bool MainWindow::admit(int event) {
     return !user;
   }
   if (user) idle_.restart();
+  offer_touch();  // the first event after coming back is faster than the next tick
   return true;
 }
 
@@ -245,6 +251,7 @@ void MainWindow::closing() {
 void MainWindow::tick() {
   Ntk::repeat_timeout(kTickSeconds, [](void *w) { static_cast<MainWindow *>(w)->tick(); }, this);
   if (idle_too_long()) lock_now();
+  offer_touch();
 }
 
 void MainWindow::lock_now() {
@@ -370,9 +377,42 @@ void MainWindow::password_page(const std::string &error) {
   when_entered(in, go);
   show_switch({in});
   button(n_tr("Unlock"), go, RELIEF_STYLE_PRIMARY);
+  if (state_.uses_touch()) button(n_tr("Use the fingerprint"), [this] { unlock_touch(); });
   card->end();
   button(n_tr("Forgot it? Use a master"), [this] { master_page(); }, RELIEF_STYLE_QUIET);
   place(this, page, in);
+}
+
+void MainWindow::offer_touch() {
+  if (!kOnPhone || busy_) return;
+  const int front = android_front();
+  if (front == 0 || front == offered_) return;
+  const auto stage = state_.stage();
+  if (stage == AppState::Stage::Open && idle_too_long()) return;  // locks in a moment, and asks then
+  offered_ = front;
+  if (stage != AppState::Stage::Password || !state_.uses_touch()) return;
+  Ntk::add_timeout(0, [](void *w) { static_cast<MainWindow *>(w)->unlock_touch(); }, this);
+}
+
+void MainWindow::unlock_touch() {
+  if (busy_ || state_.stage() != AppState::Stage::Password || !state_.uses_touch()) return;
+  slow([this, prompt = touch_prompt()] { return state_.unlock_touch(prompt); }, [this](Touch t) {
+    switch (t) {
+      case Touch::Ok: return show_stage();
+      case Touch::Cancelled: return;
+      case Touch::Unavailable: return password_page(n_tr("The fingerprint doesn't work right now. Use the password."));
+      case Touch::Gone: return password_page(n_tr("The fingerprints on this phone were changed. Use the password, then turn the fingerprint on again in Settings."));
+    }
+  });
+}
+
+/// The app password was just entered.
+void MainWindow::enable_touch() {
+  slow([this, prompt = TouchPrompt{n_tr("Unlock NexoPass with a fingerprint"), n_tr("Cancel")}] { return state_.enable_touch(prompt); }, [this](Touch t) {
+    show_stage();
+    if (t == Touch::Ok) say(n_tr("Fingerprint unlock is on."));
+    else if (t != Touch::Cancelled) say(n_tr("The fingerprint could not be turned on."), true);
+  });
 }
 
 void MainWindow::old_pin_page(const std::string &error) {
@@ -458,7 +498,10 @@ void MainWindow::new_password_page(const std::string &error) {
     if (busy_) return;
     const std::string problem = password_problem(a->value(), b->value());
     if (!problem.empty()) return new_password_page(problem);
-    slow([this, p = std::string(a->value())] { state_.set_password(p); return true; }, [this](bool) { show_stage(); });
+    slow([this, p = std::string(a->value())] { state_.set_password(p); return true; }, [this](bool) {
+      show_stage();
+      if (state_.can_use_touch() && ask(n_tr("Unlock NexoPass with a fingerprint from now on? The password still works."), n_tr("Turn on"))) enable_touch();
+    });
   };
   when_entered(b, go);
   show_switch({a, b});
@@ -1059,6 +1102,17 @@ void MainWindow::security_settings(Stack *parent) {
   button(n_tr("Change the app password…"), [this] {
     confirm(n_tr("Your app password now:"), [this] { new_password_page(); });
   });
+  if (state_.can_use_touch()) {
+    auto *touch = new N_Switch(0, 0, 10, 32, n_tr("Unlock with a fingerprint"));
+    touch->value(state_.uses_touch());
+    touch->on([=, this] {
+      const bool on = touch->value();
+      touch->value(state_.uses_touch());  // moves only when it is done
+      if (on) confirm(n_tr("App password, to turn on the fingerprint:"), [this] { enable_touch(); });
+      else changed([&] { state_.disable_touch(); touch->value(0); });
+    });
+    new Text(n_tr("Every finger set up on this phone opens NexoPass. Adding one turns this off."), RELIEF_TYPE_LABEL, RELIEF_TEXT_MUTED);
+  }
   std::vector<std::pair<std::string, std::string>> minutes;
   for (const int n : {1, 5, 15, 30, 60}) minutes.emplace_back(std::to_string(n), n_trf(n_trn("%d minute", "%d minutes", static_cast<unsigned long>(n)), n));
   choice(state_, n_tr("Lock when not used for"), "auto_lock", std::to_string(std::max(1, state_.int_setting("auto_lock", 5))), minutes);

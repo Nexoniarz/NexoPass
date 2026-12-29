@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: NexoPass\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 20:56+0100\n"
+"POT-Creation-Date: 2026-12-29 02:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,10 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#, c-format
+msgid "NexoPass can't start: %s"
+msgstr ""
 
 msgid "Show"
 msgstr ""
@@ -53,9 +57,7 @@ msgid "That master doesn't open \"%s\"."
 msgstr ""
 
 #, c-format
-msgid ""
-"The master is right, but the site list of \"%s\" and its backup are damaged. "
-"Make a new account with the same master and import an export."
+msgid "The master is right, but the site list of \"%s\" and its backup are damaged. Make a new account with the same master and import an export."
 msgstr ""
 
 #, c-format
@@ -83,12 +85,16 @@ msgstr ""
 msgid "The TPM will be used the next time you unlock."
 msgstr ""
 
-msgid ""
-"This computer has a TPM, but your user may not use it. On Linux, join the "
-"group \"tss\"."
+msgid "This computer has a TPM, but your user may not use it. On Linux, join the group \"tss\"."
 msgstr ""
 
 msgid "No TPM 2.0 found on this computer."
+msgstr ""
+
+msgid "Unlock NexoPass"
+msgstr ""
+
+msgid "Use the password"
 msgstr ""
 
 msgid "Cancel"
@@ -114,17 +120,31 @@ msgstr ""
 msgid "Unlock"
 msgstr ""
 
+msgid "Use the fingerprint"
+msgstr ""
+
 msgid "Forgot it? Use a master"
 msgstr ""
 
-msgid ""
-"Your old PIN or pattern opens NexoPass one last time. Then you choose a "
-"password."
+msgid "The fingerprint doesn't work right now. Use the password."
 msgstr ""
 
-msgid ""
-"Type the pattern as digits. The dots are 1 2 3 on top, 4 5 6 and 7 8 9 at "
-"the bottom."
+msgid "The fingerprints on this phone were changed. Use the password, then turn the fingerprint on again in Settings."
+msgstr ""
+
+msgid "Unlock NexoPass with a fingerprint"
+msgstr ""
+
+msgid "Fingerprint unlock is on."
+msgstr ""
+
+msgid "The fingerprint could not be turned on."
+msgstr ""
+
+msgid "Your old PIN or pattern opens NexoPass one last time. Then you choose a password."
+msgstr ""
+
+msgid "Type the pattern as digits. The dots are 1 2 3 on top, 4 5 6 and 7 8 9 at the bottom."
 msgstr ""
 
 msgid "Pattern"
@@ -142,14 +162,10 @@ msgid_plural "Wrong. %d attempts left."
 msgstr[0] ""
 msgstr[1] ""
 
-msgid ""
-"Too many wrong attempts: the app password was removed. Your site lists are "
-"safe."
+msgid "Too many wrong attempts: the app password was removed. Your site lists are safe."
 msgstr ""
 
-msgid ""
-"The app password is locked to a TPM that doesn't open it: this is another "
-"computer, the TPM was cleared, or you may not use it. Nothing was removed."
+msgid "The app password is locked to a TPM that doesn't open it: this is another computer, the TPM was cleared, or you may not use it. Nothing was removed."
 msgstr ""
 
 msgid "The file with the app password is damaged. Your site lists are safe."
@@ -159,9 +175,7 @@ msgstr ""
 msgid "The account \"%s\" needs its master once."
 msgstr ""
 
-msgid ""
-"NexoPass now unlocks only with a password. Enter your master, then choose a "
-"password."
+msgid "NexoPass now unlocks only with a password. Enter your master, then choose a password."
 msgstr ""
 
 msgid "Enter the master of an account, then choose an app password."
@@ -192,6 +206,12 @@ msgid "New app password"
 msgstr ""
 
 msgid "Repeat it"
+msgstr ""
+
+msgid "Unlock NexoPass with a fingerprint from now on? The password still works."
+msgstr ""
+
+msgid "Turn on"
 msgstr ""
 
 msgid "Save"
@@ -283,12 +303,13 @@ msgstr ""
 msgid "Sites"
 msgstr ""
 
+msgid "Secure hardware: off, only the password protects the masters"
+msgstr ""
+
 msgid "Add site"
 msgstr ""
 
-msgid ""
-"The site list was damaged, so NexoPass went back to the previous copy. Your "
-"last change may be missing. The damaged file was kept."
+msgid "The site list was damaged, so NexoPass went back to the previous copy. Your last change may be missing. The damaged file was kept."
 msgstr ""
 
 msgid "Nothing here yet"
@@ -309,9 +330,7 @@ msgid_plural "%d sites in \"%s\""
 msgstr[0] ""
 msgstr[1] ""
 
-msgid ""
-"Add a site and choose how its password looks. Then copy it here whenever you "
-"need it."
+msgid "Add a site and choose how its password looks. Then copy it here whenever you need it."
 msgstr ""
 
 msgid "No breach reports for your sites."
@@ -327,23 +346,16 @@ msgstr ""
 msgid "Secure hardware: on"
 msgstr ""
 
-msgid "Secure hardware: off, only the password protects the masters"
-msgstr ""
-
 msgid "TPM: on"
 msgstr ""
 
 msgid "TPM: off, only the password protects the masters"
 msgstr ""
 
-msgid ""
-"Keep your masters on paper: after a reset of the phone, only they open the "
-"app."
+msgid "Keep your masters on paper: after a reset of the phone, only they open the app."
 msgstr ""
 
-msgid ""
-"Keep your masters on paper: after clearing the TPM or changing the "
-"mainboard, only they open the app."
+msgid "Keep your masters on paper: after clearing the TPM or changing the mainboard, only they open the app."
 msgstr ""
 
 msgid "Copy password"
@@ -366,9 +378,7 @@ msgstr ""
 msgid "Version %d, %s, since %s"
 msgstr ""
 
-msgid ""
-"Asks Have I Been Pwned with the first 5 characters of the password's SHA-1, "
-"nothing else."
+msgid "Asks Have I Been Pwned with the first 5 characters of the password's SHA-1, nothing else."
 msgstr ""
 
 msgid "Check if this password leaked"
@@ -380,8 +390,7 @@ msgstr ""
 msgid "Breach history"
 msgstr ""
 
-msgid ""
-"Only the short site name was compared. Look at the address before you act."
+msgid "Only the short site name was compared. Look at the address before you act."
 msgstr ""
 
 msgid "Restore"
@@ -403,9 +412,7 @@ msgid "Remove site"
 msgstr ""
 
 #, c-format
-msgid ""
-"Remove %s and its history? The password doesn't change: you can add the site "
-"again."
+msgid "Remove %s and its history? The password doesn't change: you can add the site again."
 msgstr ""
 
 msgid "Remove"
@@ -415,9 +422,7 @@ msgid "Change the password"
 msgstr ""
 
 #, c-format
-msgid ""
-"Makes version %d. The old one stays in the history. Then set the new "
-"password on the site."
+msgid "Makes version %d. The old one stays in the history. Then set the new password on the site."
 msgstr ""
 
 msgid "Make a new version"
@@ -449,13 +454,10 @@ msgstr ""
 msgid "Could not reach Have I Been Pwned. Nothing was checked."
 msgstr ""
 
-msgid ""
-"This password is in no known leak. That is no proof that it never leaked."
+msgid "This password is in no known leak. That is no proof that it never leaked."
 msgstr ""
 
-msgid ""
-"This password is in known leaks, most likely from this site. Make a new "
-"version and set it on the site now."
+msgid "This password is in known leaks, most likely from this site. Make a new version and set it on the site now."
 msgstr ""
 
 msgid "Add a site"
@@ -480,9 +482,7 @@ msgid "This isn't a site name."
 msgstr ""
 
 #, c-format
-msgid ""
-"Unrelated sites are shortened to \"%s\", too. They would get the same "
-"password for the same login."
+msgid "Unrelated sites are shortened to \"%s\", too. They would get the same password for the same login."
 msgstr ""
 
 #, c-format
@@ -552,9 +552,7 @@ msgid "Remove this account from the device…"
 msgstr ""
 
 #, c-format
-msgid ""
-"Remove \"%s\" with its site list from this device? Export it first if you "
-"have no other copy."
+msgid "Remove \"%s\" with its site list from this device? Export it first if you have no other copy."
 msgstr ""
 
 msgid "App password, to remove the account:"
@@ -564,6 +562,15 @@ msgid "Change the app password…"
 msgstr ""
 
 msgid "Your app password now:"
+msgstr ""
+
+msgid "Unlock with a fingerprint"
+msgstr ""
+
+msgid "App password, to turn on the fingerprint:"
+msgstr ""
+
+msgid "Every finger set up on this phone opens NexoPass. Adding one turns this off."
 msgstr ""
 
 #, c-format
@@ -599,9 +606,7 @@ msgstr ""
 msgid "Download the list every day"
 msgstr ""
 
-msgid ""
-"The whole public list from Have I Been Pwned is downloaded and compared "
-"here. Your sites and logins are never sent."
+msgid "The whole public list from Have I Been Pwned is downloaded and compared here. Your sites and logins are never sent."
 msgstr ""
 
 #, c-format
@@ -660,8 +665,4 @@ msgid "Could not download the list. The old one is still used."
 msgstr ""
 
 msgid "The breach list is up to date."
-msgstr ""
-
-#, c-format
-msgid "NexoPass can't start: %s"
 msgstr ""

@@ -16,7 +16,7 @@ Each NexoPass account has its own master password and encrypted site list. One a
 
 You unlock NexoPass with an app password. If the computer has a TPM 2.0 chip, the saved masters are also locked to that chip, so copied files can't be opened anywhere else. The app shows on its first page whether the TPM is on. On Linux your user needs access to `/dev/tpmrm0`, usually through the group `tss`; without it, only the app password protects the masters.
 
-On a phone the key store does the work of the TPM, in a separate security chip where the phone has one. The app warns you if the phone only does it in software. A PIN or pattern from an older version opens the app one last time, then you choose a password. Fingerprint unlock is gone.
+On a phone the key store does the work of the TPM, in a separate security chip where the phone has one. The app warns you if the phone only does it in software. A PIN or pattern from an older version opens the app one last time, then you choose a password. You can turn on fingerprint unlock in Settings on Android 9 or newer. It opens NexoPass instead of the password, which still works and is still asked for before showing a master. Every finger set up on the phone opens the app; adding one turns fingerprint unlock off. Face unlock works too if Android rates it as strong.
 
 **WRITE YOUR MASTERS DOWN ON PAPER. IF THE TPM IS CLEARED, THE MAINBOARD IS REPLACED OR THE PHONE IS RESET, THE APP CAN'T OPEN THE SAVED MASTERS ANYMORE. THE ONLY WAY BACK IS TO TYPE THE MASTER AGAIN.**
 

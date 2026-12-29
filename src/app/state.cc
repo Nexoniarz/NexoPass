@@ -130,6 +130,14 @@ Keyring::Result AppState::unlock(const std::string &secret) {
   return r;
 }
 
+Touch AppState::unlock_touch(const TouchPrompt &prompt) {
+  const Touch t = keyring_.unlock_touch(prompt);
+  if (t != Touch::Ok) return t;
+  unlocked_ = true;
+  choose_account(account_);
+  return t;
+}
+
 Vault::Opened AppState::unlock_with_master(const std::string &name, const std::string &typed) {
   const Secret m = secret(normalize_master(typed));
   const auto opened = open_vault(name, m, false);

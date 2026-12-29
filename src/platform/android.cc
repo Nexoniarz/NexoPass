@@ -96,6 +96,15 @@ class KeystoreKey : public HardwareKey {
   Bytes seal(View secret) override { return crypt<Bytes>("seal", secret); }
   Secret unseal(View blob) override { return crypt<Secret>("unseal", blob); }
 
+  bool has_touch() const override {
+    return java("hasTouch", "()Z", [](JNIEnv *e, jclass c, jmethodID m) { return e->CallStaticBooleanMethod(c, m) == JNI_TRUE; });
+  }
+  TouchAnswer seal_touch(View secret, const TouchPrompt &p) override { return touch(true, secret, p); }
+  TouchAnswer unseal_touch(View blob, const TouchPrompt &p) override { return touch(false, blob, p); }
+  void forget_touch() override {
+    java("forgetTouch", "()V", [](JNIEnv *e, jclass c, jmethodID m) { e->CallStaticVoidMethod(c, m); });
+  }
+
   std::string old_method() const override {
     return java("oldMethod", "()Ljava/lang/String;", [](JNIEnv *e, jclass c, jmethodID m) {
       const auto s = static_cast<jstring>(e->CallStaticObjectMethod(c, m));
@@ -113,6 +122,19 @@ class KeystoreKey : public HardwareKey {
   }
   bool in_hardware() const override {
     return java("inHardware", "()Z", [](JNIEnv *e, jclass c, jmethodID m) { return e->CallStaticBooleanMethod(c, m) == JNI_TRUE; });
+  }
+
+ private:
+  /// The first byte of Java's answer is the result, the data follows.
+  static TouchAnswer touch(bool seal, View data, const TouchPrompt &p) {
+    auto out = java("touch", "(Z[BLjava/lang/String;Ljava/lang/String;)[B", [&](JNIEnv *e, jclass c, jmethodID m) {
+      return from_java<Secret>(e, e->CallStaticObjectMethod(c, m, static_cast<jboolean>(seal ? JNI_TRUE : JNI_FALSE), to_java(e, data),
+                                                            e->NewStringUTF(p.title.c_str()), e->NewStringUTF(p.cancel.c_str())));
+    });
+    if (out.empty() || out[0] > static_cast<std::uint8_t>(Touch::Gone)) return {};
+    const auto result = static_cast<Touch>(out[0]);
+    out.erase(out.begin());
+    return {result, std::move(out)};
   }
 };
 
@@ -136,6 +158,10 @@ void android_copy_secret(const std::string &text, int seconds) {
 
 void android_clear_secret() {
   java("clearSecret", "()V", [](JNIEnv *e, jclass c, jmethodID m) { e->CallStaticVoidMethod(c, m); });
+}
+
+int android_front() {
+  return java("front", "()I", [](JNIEnv *e, jclass c, jmethodID m) { return static_cast<int>(e->CallStaticIntMethod(c, m)); });
 }
 
 void android_to_background() {

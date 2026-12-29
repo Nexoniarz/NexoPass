@@ -51,6 +51,12 @@ class AppState {
   Vault::Opened unlock_with_master(const std::string &account, const std::string &master);
   void create_account(const std::string &name, const std::string &master);
   void set_password(const std::string &password);
+  // A fingerprint instead of the app password, on phones. These block until the user has answered.
+  bool can_use_touch() const { return hardware_.key && hardware_.key->has_touch(); }
+  bool uses_touch() const { return keyring_.has_touch(); }
+  Touch enable_touch(const TouchPrompt &prompt) { return keyring_.enable_touch(prompt); }
+  void disable_touch() { keyring_.disable_touch(); }
+  Touch unlock_touch(const TouchPrompt &prompt);
   /// Checks the password again before something sensitive. Counts wrong ones, too.
   Keyring::Result confirm(const std::string &password);
   Bytes export_list() const;

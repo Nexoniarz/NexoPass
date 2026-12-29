@@ -4,11 +4,17 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: NexoPass\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-29 02:00+0100\n"
 "Language: pl\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+#, c-format
+msgid "NexoPass can't start: %s"
+msgstr "NexoPass nie może się uruchomić: %s"
 
 msgid "Show"
 msgstr "Pokaż"
@@ -82,6 +88,12 @@ msgstr "Ten komputer ma TPM, ale Twój użytkownik nie ma do niego dostępu. Na 
 msgid "No TPM 2.0 found on this computer."
 msgstr "Nie znaleziono TPM 2.0 w tym komputerze."
 
+msgid "Unlock NexoPass"
+msgstr "Odblokuj NexoPass"
+
+msgid "Use the password"
+msgstr "Użyj hasła"
+
 msgid "Cancel"
 msgstr "Anuluj"
 
@@ -105,8 +117,26 @@ msgstr "Hasło aplikacji"
 msgid "Unlock"
 msgstr "Odblokuj"
 
+msgid "Use the fingerprint"
+msgstr "Użyj odcisku palca"
+
 msgid "Forgot it? Use a master"
 msgstr "Nie pamiętasz? Użyj mastera"
+
+msgid "The fingerprint doesn't work right now. Use the password."
+msgstr "Odcisk palca teraz nie działa. Użyj hasła."
+
+msgid "The fingerprints on this phone were changed. Use the password, then turn the fingerprint on again in Settings."
+msgstr "Odciski palców w tym telefonie się zmieniły. Użyj hasła, a potem włącz odcisk ponownie w Ustawieniach."
+
+msgid "Unlock NexoPass with a fingerprint"
+msgstr "Odblokowywanie NexoPass odciskiem palca"
+
+msgid "Fingerprint unlock is on."
+msgstr "Odcisk palca włączony."
+
+msgid "The fingerprint could not be turned on."
+msgstr "Nie udało się włączyć odcisku palca."
 
 msgid "Your old PIN or pattern opens NexoPass one last time. Then you choose a password."
 msgstr "Stary PIN albo wzór otworzy NexoPass ostatni raz. Potem wybierzesz hasło."
@@ -176,6 +206,12 @@ msgstr "Nowe hasło aplikacji"
 msgid "Repeat it"
 msgstr "Powtórz je"
 
+msgid "Unlock NexoPass with a fingerprint from now on? The password still works."
+msgstr "Odblokowywać odtąd NexoPass odciskiem palca? Hasło nadal będzie działać."
+
+msgid "Turn on"
+msgstr "Włącz"
+
 msgid "Save"
 msgstr "Zapisz"
 
@@ -229,8 +265,14 @@ msgid "The masters are different."
 msgstr "Mastery się różnią."
 
 #, c-format
-msgid "Check words: %s\n\nEvery device shows the same two words for the same master."
-msgstr "Słowa kontrolne: %s\n\nKażde urządzenie pokazuje te same dwa słowa dla tego samego mastera."
+msgid ""
+"Check words: %s\n"
+"\n"
+"Every device shows the same two words for the same master."
+msgstr ""
+"Słowa kontrolne: %s\n"
+"\n"
+"Każde urządzenie pokazuje te same dwa słowa dla tego samego mastera."
 
 msgid "Create account"
 msgstr "Utwórz konto"
@@ -261,6 +303,9 @@ msgstr "Login"
 
 msgid "Sites"
 msgstr "Strony"
+
+msgid "Secure hardware: off, only the password protects the masters"
+msgstr "Bezpieczny układ telefonu: nie działa, mastery chroni tylko hasło"
 
 msgid "Add site"
 msgstr "Dodaj stronę"
@@ -302,9 +347,6 @@ msgstr "Have I Been Pwned, lista z %s"
 
 msgid "Secure hardware: on"
 msgstr "Bezpieczny układ telefonu: działa"
-
-msgid "Secure hardware: off, only the password protects the masters"
-msgstr "Bezpieczny układ telefonu: nie działa, mastery chroni tylko hasło"
 
 msgid "TPM: on"
 msgstr "TPM: działa"
@@ -494,8 +536,14 @@ msgid "App password, to show the master:"
 msgstr "Hasło aplikacji, żeby pokazać mastera:"
 
 #, c-format
-msgid "Make sure nobody is looking.\n\n%s"
-msgstr "Upewnij się, że nikt nie patrzy.\n\n%s"
+msgid ""
+"Make sure nobody is looking.\n"
+"\n"
+"%s"
+msgstr ""
+"Upewnij się, że nikt nie patrzy.\n"
+"\n"
+"%s"
 
 msgid "Check words"
 msgstr "Słowa kontrolne"
@@ -521,6 +569,15 @@ msgstr "Zmień hasło aplikacji…"
 
 msgid "Your app password now:"
 msgstr "Obecne hasło aplikacji:"
+
+msgid "Unlock with a fingerprint"
+msgstr "Odblokowuj odciskiem palca"
+
+msgid "App password, to turn on the fingerprint:"
+msgstr "Hasło aplikacji, aby włączyć odcisk palca:"
+
+msgid "Every finger set up on this phone opens NexoPass. Adding one turns this off."
+msgstr "NexoPass otworzy każdy palec dodany w tym telefonie. Dodanie nowego wyłącza tę opcję."
 
 #, c-format
 msgid "%d minute"
@@ -617,7 +674,3 @@ msgstr "Nie udało się pobrać listy. Nadal działa poprzednia."
 
 msgid "The breach list is up to date."
 msgstr "Lista wycieków jest aktualna."
-
-#, c-format
-msgid "NexoPass can't start: %s"
-msgstr "NexoPass nie może się uruchomić: %s"

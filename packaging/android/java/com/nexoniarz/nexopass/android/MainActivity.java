@@ -6,13 +6,18 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PersistableBundle;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyInfo;
+import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.security.keystore.KeyProperties;
 import android.view.WindowManager;
 import java.io.ByteArrayOutputStream;
@@ -22,7 +27,11 @@ import java.net.URL;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.ProviderException;
+import java.security.UnrecoverableKeyException;
 import java.util.Arrays;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -38,7 +47,7 @@ import org.novatoolkit.ntk.NtkActivity;
  */
 public class MainActivity extends NtkActivity {
   private static final String STORE = "AndroidKeyStore", GCM = "AES/GCM/NoPadding";
-  private static final String KEY = "nexopass.app";
+  private static final String KEY = "nexopass.app", TOUCH_KEY = "nexopass.touch";
   /** The key of the Kotlin app, only to open its unlock one last time. */
   private static final String OLD_KEY = "nexopass.quick", OLD_BIOMETRIC_KEY = "nexopass.bio";
   private static final int IV = 12, TAG_BITS = 128;
@@ -46,6 +55,9 @@ public class MainActivity extends NtkActivity {
   private static final Handler main = new Handler(Looper.getMainLooper());
   private static final Runnable clear = MainActivity::clearSecret;
   private static Context app;
+  /** How often the app came to the front, and whether it is there now. */
+  private static volatile int fronts;
+  private static volatile boolean inFront;
 
   @Override protected void onCreate(Bundle state) {
     app = getApplicationContext();
@@ -57,6 +69,19 @@ public class MainActivity extends NtkActivity {
     super.onCreate(state);
   }
 
+  @Override protected void onResume() {
+    super.onResume();
+    fronts++;  // only this thread writes it
+    inFront = true;
+  }
+
+  @Override protected void onPause() {
+    inFront = false;
+    super.onPause();
+  }
+
+  static int front() { return inFront ? fronts : 0; }
+
   // ------------------------------------------------------------------ key store
 
   private static KeyStore store() throws GeneralSecurityException, IOException {
@@ -65,32 +90,45 @@ public class MainActivity extends NtkActivity {
     return s;
   }
 
-  private static SecretKey newKey(boolean strongBox) throws GeneralSecurityException {
-    KeyGenParameterSpec.Builder b = new KeyGenParameterSpec.Builder(KEY, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+  private static SecretKey newKey(String alias, boolean strongBox) throws GeneralSecurityException {
+    KeyGenParameterSpec.Builder b = new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
         .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256);
     if (strongBox && Build.VERSION.SDK_INT >= 28) b.setIsStrongBoxBacked(true);
+    if (alias.equals(TOUCH_KEY)) {
+      // One finger, one use. A finger added later destroys the key.
+      b.setUserAuthenticationRequired(true).setInvalidatedByBiometricEnrollment(true);
+      if (Build.VERSION.SDK_INT >= 30) b.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG);
+    }
     KeyGenerator g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, STORE);
     g.init(b.build());
     return g.generateKey();
+  }
+
+  /** In a separate security chip, where there is one. */
+  private static SecretKey newKey(String alias) throws GeneralSecurityException {
+    try {
+      return newKey(alias, true);
+    } catch (ProviderException e) {
+      return newKey(alias, false);
+    }
+  }
+
+  /** The IV, then the encrypted data. */
+  private static byte[] encrypt(Cipher c, byte[] secret) throws GeneralSecurityException {
+    byte[] iv = c.getIV(), data = c.doFinal(secret);
+    byte[] out = Arrays.copyOf(iv, iv.length + data.length);
+    System.arraycopy(data, 0, out, iv.length, data.length);
+    return out;
   }
 
   /** Encrypts with a key that never leaves the phone's hardware. Null when the key store fails. */
   static byte[] seal(byte[] secret) {
     try {
       SecretKey key = (SecretKey) store().getKey(KEY, null);
-      if (key == null) {
-        try {
-          key = newKey(true);  // a separate security chip, where there is one
-        } catch (ProviderException e) {
-          key = newKey(false);
-        }
-      }
+      if (key == null) key = newKey(KEY);
       Cipher c = Cipher.getInstance(GCM);
       c.init(Cipher.ENCRYPT_MODE, key);
-      byte[] iv = c.getIV(), data = c.doFinal(secret);
-      byte[] out = Arrays.copyOf(iv, iv.length + data.length);
-      System.arraycopy(data, 0, out, iv.length, data.length);
-      return out;
+      return encrypt(c, secret);
     } catch (GeneralSecurityException | IOException | ProviderException e) {
       return null;
     }
@@ -122,6 +160,97 @@ public class MainActivity extends NtkActivity {
     } catch (GeneralSecurityException | IOException | ProviderException e) {
       return false;
     }
+  }
+
+  // ------------------------------------------------------------------ fingerprint
+
+  /** As enum Touch in hardware_key.h. */
+  private static final int OK = 0, CANCELLED = 1, UNAVAILABLE = 2, GONE = 3;
+  /** The system ends its question long before; this only keeps the app from waiting forever. */
+  private static final int TOUCH_MINUTES = 5;
+
+  /** True when a finger is set up and its reader is good enough for keys. Android 8 has no question of its own to show. */
+  static boolean hasTouch() {
+    if (Build.VERSION.SDK_INT < 28) return false;
+    // Android 9 can't tell more: without a finger, making the key fails.
+    if (Build.VERSION.SDK_INT < 29) return app.getPackageManager().hasSystemFeature(PackageManager.FEATURE_FINGERPRINT);
+    BiometricManager m = app.getSystemService(BiometricManager.class);
+    if (m == null) return false;
+    int can = Build.VERSION.SDK_INT >= 30 ? m.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) : m.canAuthenticate();
+    return can == BiometricManager.BIOMETRIC_SUCCESS;
+  }
+
+  static void forgetTouch() {
+    try {
+      store().deleteEntry(TOUCH_KEY);
+    } catch (GeneralSecurityException | IOException | ProviderException e) {
+      // Its file is gone already: the key opens nothing.
+    }
+  }
+
+  private static byte[] answer(int result, byte[] data) {
+    byte[] out = new byte[1 + data.length];
+    out[0] = (byte) result;
+    System.arraycopy(data, 0, out, 1, data.length);
+    return out;
+  }
+
+  /**
+   * Encrypts with a new key, or decrypts, after the user touched the reader. The
+   * hardware checks the finger, not this code. Returns the result and the data.
+   * Waits for the user: never call it on the main thread.
+   */
+  static byte[] touch(boolean seal, byte[] data, String title, String cancel) {
+    final byte[] none = {};
+    try {
+      SecretKey key = seal ? newKey(TOUCH_KEY) : (SecretKey) store().getKey(TOUCH_KEY, null);
+      if (key == null || (!seal && data.length <= IV)) return answer(GONE, none);
+      Cipher c = Cipher.getInstance(GCM);
+      if (seal) c.init(Cipher.ENCRYPT_MODE, key);
+      else c.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, data, 0, IV));
+      int result = askForTouch(c, title, cancel);
+      if (result != OK) return answer(result, none);
+      return answer(OK, seal ? encrypt(c, data) : c.doFinal(data, IV, data.length - IV));
+    } catch (KeyPermanentlyInvalidatedException | UnrecoverableKeyException e) {
+      return answer(GONE, none);
+    } catch (GeneralSecurityException | IOException | RuntimeException e) {
+      return answer(UNAVAILABLE, none);
+    }
+  }
+
+  private static int askForTouch(Cipher cipher, String title, String cancel) {
+    final CountDownLatch done = new CountDownLatch(1);
+    final AtomicInteger result = new AtomicInteger(CANCELLED);
+    final CancellationSignal stop = new CancellationSignal();
+    main.post(() -> {
+      try {
+        BiometricPrompt.Builder b = new BiometricPrompt.Builder(app).setTitle(title)
+            .setNegativeButton(cancel, app.getMainExecutor(), (dialog, which) -> done.countDown());
+        if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG);
+        b.build().authenticate(new BiometricPrompt.CryptoObject(cipher), stop, app.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+          @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) {
+            result.set(OK);
+            done.countDown();
+          }
+          @Override public void onAuthenticationError(int code, CharSequence text) {
+            boolean ended = code == BiometricPrompt.BIOMETRIC_ERROR_CANCELED || code == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED
+                || code == BiometricPrompt.BIOMETRIC_ERROR_TIMEOUT;
+            result.set(ended ? CANCELLED : UNAVAILABLE);
+            done.countDown();
+          }
+        });
+      } catch (RuntimeException e) {
+        result.set(UNAVAILABLE);
+        done.countDown();
+      }
+    });
+    try {
+      if (done.await(TOUCH_MINUTES, TimeUnit.MINUTES)) return result.get();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+    main.post(stop::cancel);
+    return CANCELLED;
   }
 
   // ------------------------------------------------------------------ the Kotlin app's unlock

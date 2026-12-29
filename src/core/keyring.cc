@@ -52,7 +52,8 @@ Masters decode(View text) {
 Keyring::Keyring(fs::path folder, HardwareKey *hardware)
     : file_(folder / "keyring.nxk"), failed_file_(folder / "keyring.failed"), old_file_(folder / "keyring.gpg"),
       old_meta_(folder / "keyring.meta"),
-      quick_file_(folder / "quick.bin"), biometric_file_(folder / "bio.bin"), hardware_(hardware) {}
+      quick_file_(folder / "quick.bin"), biometric_file_(folder / "bio.bin"),
+      touch_file_(folder / "touch.nxk"), hardware_(hardware) {}
 
 std::string Keyring::old_method() const {
   if (hardware_ && fs::exists(quick_file_)) return hardware_->old_method();
@@ -110,6 +111,7 @@ Keyring::Result Keyring::unlock(const std::string &password, int max_attempts) {
     if (attempts_left_ > 0) return Result::Wrong;
     fs::remove(file_);
     fs::remove(failed_file_);
+    disable_touch();
     return Result::Removed;
   }
   fs::remove(failed_file_);
@@ -120,6 +122,43 @@ Keyring::Result Keyring::unlock(const std::string &password, int max_attempts) {
   // The chip may have appeared (or become allowed) after the password was set.
   if (!hardware_used_ && hardware_) create(password);
   return Result::Ok;
+}
+
+Touch Keyring::enable_touch(const TouchPrompt &prompt) {
+  if (!hardware_ || !unlocked()) return Touch::Unavailable;
+  disable_touch();
+  const TouchAnswer a = hardware_->seal_touch(key_, prompt);
+  if (a.result == Touch::Ok) write_file(touch_file_, a.data);
+  else hardware_->forget_touch();
+  return a.result;
+}
+
+void Keyring::disable_touch() {
+  if (!fs::remove(touch_file_)) return;
+  if (hardware_) hardware_->forget_touch();
+}
+
+Touch Keyring::unlock_touch(const TouchPrompt &prompt) {
+  const auto sealed = read_file(touch_file_);
+  const auto data = read_file(file_);
+  const auto p = data ? parse(*data) : std::nullopt;
+  if (!hardware_ || !sealed || !p) return Touch::Unavailable;
+  TouchAnswer a = hardware_->unseal_touch(*sealed, prompt);
+  if (a.result != Touch::Ok) {
+    if (a.result == Touch::Gone) disable_touch();
+    return a.result;
+  }
+  const auto clear = a.data.size() == kKeySize ? gcm_decrypt(a.data, p->header, p->sealed) : std::nullopt;
+  if (!clear) {  // of another password
+    disable_touch();
+    return Touch::Gone;
+  }
+  fs::remove(failed_file_);
+  masters_ = decode(*clear);
+  key_ = std::move(a.data);
+  header_.assign(p->header.begin(), p->header.end());
+  hardware_used_ = p->kind != kNoHardware;
+  return Touch::Ok;
 }
 
 void Keyring::remove_old() {
@@ -207,6 +246,7 @@ void Keyring::create(const std::string &password) {
   header_.push_back(static_cast<std::uint8_t>(blob.size() >> 8));
   header_.push_back(static_cast<std::uint8_t>(blob.size()));
   header_.insert(header_.end(), blob.begin(), blob.end());
+  disable_touch();
   key_ = derive(password, salt, hardware_secret);
   hardware_used_ = kind != kNoHardware;
   {

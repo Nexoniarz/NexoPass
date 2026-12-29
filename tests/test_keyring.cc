@@ -37,7 +37,22 @@ class FakeChip : public HardwareKey {
   }
   std::string old_method() const override { return "pattern"; }
   Secret unseal_old(View b) override { return unseal(b); }
-  bool broken = false;
+  bool has_touch() const override { return true; }
+  TouchAnswer seal_touch(View s, const TouchPrompt &) override {
+    if (answer != Touch::Ok) return {answer, {}};
+    touch_key = true;
+    Secret b(s.begin(), s.end());
+    b.push_back(0x55);
+    return {Touch::Ok, b};
+  }
+  TouchAnswer unseal_touch(View b, const TouchPrompt &) override {
+    if (!touch_key) return {Touch::Gone, {}};
+    if (answer != Touch::Ok) return {answer, {}};
+    return {Touch::Ok, Secret(b.begin(), b.end() - 1)};
+  }
+  void forget_touch() override { touch_key = false; }
+  bool broken = false, touch_key = false;
+  Touch answer = Touch::Ok;  // what the user does
 
  private:
   std::uint8_t id_;
@@ -139,6 +154,72 @@ TEST(old_phone_unlock_works_one_last_time) {
   Keyring thief(dir.path, &chip);
   CHECK(thief.unlock_old("1", 1) == R::Removed);
   CHECK(!fs::exists(dir.path / "quick.bin"));
+}
+
+TEST(touch_opens_the_keyring_until_the_password_changes) {
+  const TempDir dir;
+  FakeChip chip(7);
+  const TouchPrompt prompt;
+  Keyring k(dir.path, &chip);
+  CHECK(k.enable_touch(prompt) == Touch::Unavailable);  // nothing to open yet
+  k.set("main", secret("my master one"));
+  k.create("correct horse");
+  CHECK(!k.has_touch());
+  chip.answer = Touch::Cancelled;
+  CHECK(k.enable_touch(prompt) == Touch::Cancelled);
+  CHECK(!k.has_touch());
+  chip.answer = Touch::Ok;
+  CHECK(k.enable_touch(prompt) == Touch::Ok);
+
+  Keyring again(dir.path, &chip);
+  CHECK(again.has_touch());
+  CHECK(again.unlock("wrong horse", kMax) == R::Wrong);
+  for (const Touch t : {Touch::Cancelled, Touch::Unavailable}) {
+    chip.answer = t;
+    CHECK(again.unlock_touch(prompt) == t);
+    CHECK(!again.unlocked());
+    CHECK(again.has_touch());
+  }
+  chip.answer = Touch::Ok;
+  CHECK(again.unlock_touch(prompt) == Touch::Ok);
+  CHECK_EQ(text(again.masters().at("main")), "my master one");
+  CHECK(again.uses_hardware());
+  again.set("work", secret("another master"));  // the file stays writable, and the password still opens it
+  CHECK(k.unlock("wrong horse", kMax) == R::Wrong);
+  CHECK_EQ(k.attempts_left(), kMax - 1);  // the finger was the owner's: counting starts anew
+  CHECK(k.unlock("correct horse", kMax) == R::Ok);
+  CHECK_EQ(k.masters().size(), 2u);
+
+  k.create("another horse");
+  CHECK(!k.has_touch());
+  CHECK(!chip.touch_key);
+}
+
+TEST(touch_is_turned_off_with_its_key_or_the_keyring) {
+  const TempDir dir;
+  FakeChip chip(7);
+  const TouchPrompt prompt;
+  Keyring k(dir.path, &chip);
+  k.create("correct horse");
+  CHECK(k.enable_touch(prompt) == Touch::Ok);
+  chip.touch_key = false;  // a finger was added
+  CHECK(k.unlock_touch(prompt) == Touch::Gone);
+  CHECK(!k.has_touch());
+  CHECK(k.unlock("correct horse", kMax) == R::Ok);
+
+  CHECK(k.enable_touch(prompt) == Touch::Ok);
+  const Bytes old = read_file(dir.path / "touch.nxk").value();
+  k.create("another horse");
+  write_file(dir.path / "touch.nxk", old);  // of the last password
+  chip.touch_key = true;
+  Keyring again(dir.path, &chip);
+  CHECK(again.unlock_touch(prompt) == Touch::Gone);
+  CHECK(!again.unlocked());
+
+  CHECK(k.enable_touch(prompt) == Touch::Ok);
+  CHECK(k.unlock("wrong horse", 1) == R::Removed);
+  CHECK(!fs::exists(dir.path / "touch.nxk"));
+  CHECK(!chip.touch_key);
 }
 
 TEST(old_pin_keyring_is_replaced) {
