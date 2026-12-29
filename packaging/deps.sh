@@ -15,7 +15,7 @@ readonly BOTAN_VERSION=3.14.1
 readonly BOTAN_SHA256=5b85cba0f014d344eb8e9919aee0a3bdc31e16acb05816410025be9bee1e0930
 readonly ZLIB_VERSION=1.4
 readonly ZLIB_SHA256=4f11c512053d7bab8d9e9b89bde3575add3e4c50a383b42ef6cb837035fc5a7c
-readonly NTK_COMMIT=3e331677669416c4cb390151e86bc12a04206581
+readonly NTK_COMMIT=f84a19dc97a86c94b9c664686cca03231f9a3925
 
 target=${1:?linux, windows, android-arm64-v8a or android-x86_64}
 prefix=$(mkdir -p "${2:?where to install}" && cd "$2" && pwd)
