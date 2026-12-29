@@ -10,8 +10,22 @@ std::vector<Test> &tests() {
   return all;
 }
 
+/// ctest runs only the groups that CMakeLists.txt names: a test outside of them would never run.
+int check_groups(int count, char **groups) {
+  int missing = 0;
+  for (const Test &t : tests()) {
+    bool found = false;
+    for (int i = 0; i < count; i++) found = found || std::strncmp(t.name, groups[i], std::strlen(groups[i])) == 0;
+    if (found) continue;
+    std::cerr << t.name << " is in no group of CMakeLists.txt\n";
+    missing++;
+  }
+  return missing ? 1 : 0;
+}
+
 /// Runs all tests, or those whose name starts with the first argument.
 int main(int argc, char **argv) {
+  if (argc > 1 && std::strcmp(argv[1], "--groups") == 0) return check_groups(argc - 2, argv + 2);
   int ran = 0;
   for (const Test &t : tests()) {
     if (argc > 1 && std::strncmp(t.name, argv[1], std::strlen(argv[1])) != 0) continue;
