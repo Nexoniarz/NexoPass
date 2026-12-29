@@ -104,7 +104,7 @@ void Stack::draw() {
   else draw_children();
 }
 
-Page::Page(int max_width) : N_Scroll(0, 0, 10, 10), max_width_(max_width) {
+Page::Page(int max_width, Place place) : N_Scroll(0, 0, 10, 10), max_width_(max_width), place_(place) {
   type(N_Scroll::VERTICAL);
   box(NTK_FLAT_BOX);
   color(N_Relief::color(RELIEF_GROUND));
@@ -116,7 +116,8 @@ Page::Page(int max_width) : N_Scroll(0, 0, 10, 10), max_width_(max_width) {
 void Page::arrange() {
   // The stack starts at the very corner, its margins inside: N_Scroll counts
   // from the first pixel of its child, and would take a margin for scrolling.
-  const int room = std::max(w(), 4 * kPagePadding);
+  int room = std::max(w(), 4 * kPagePadding);
+  if (place_ == Place::Side) room = std::min(room, max_width_ + 2 * kPagePadding);
   const int side = std::max(kPagePadding, (room - max_width_) / 2);
   const int scrolled = std::max(0, y() - stack_->y());
   const int height = stack_->arrange(x(), y() - scrolled, room, side, kPagePadding);

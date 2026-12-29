@@ -26,6 +26,7 @@ class MainWindow : public N_Double_Window {
  public:
   explicit MainWindow(AppState &state);
   int handle(int event) override;
+  void resize(int x, int y, int w, int h) override;
   /// Shows the page that fits the state.
   void show_stage();
   /// Looks at an event before anyone else does, for auto-lock. False when the
@@ -47,6 +48,7 @@ class MainWindow : public N_Double_Window {
   void overview();
   void protection();
   void detail(const Record &r);
+  void copy_password(const Record &r);
   void add_page();
   void settings_page();
 

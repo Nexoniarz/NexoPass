@@ -57,10 +57,12 @@ class Stack : public N_Card {
   int gap_;
 };
 
-/// A page: one stack, not wider than is good to read, in the middle.
+/// A page: one stack, not wider than is good to read.
 class Page : public N_Scroll {
  public:
-  explicit Page(int max_width);
+  /// In the middle of the window, or at its side, near the list.
+  enum class Place { Middle, Side };
+  explicit Page(int max_width, Place place = Place::Middle);
   Stack *stack() { return stack_; }
   /// Call it after adding, hiding or changing something.
   void arrange();
@@ -70,6 +72,7 @@ class Page : public N_Scroll {
  private:
   Stack *stack_;
   int max_width_;
+  Place place_;
   bool center_ = false;
 };
 

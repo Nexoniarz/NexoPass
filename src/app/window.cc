@@ -35,9 +35,14 @@ constexpr bool kOnPhone = true;
 #else
 constexpr bool kOnPhone = false;
 #endif
-constexpr int kFormWidth = 440, kPageWidth = 640;
+constexpr int kFormWidth = 440, kPageWidth = 720;
+constexpr int kMinSide = 340, kMaxSide = 460;
 constexpr int kRow = 40, kField = 40;
 constexpr double kTickSeconds = 1;
+
+/// The list beside the content: a third of the window, within reason.
+int side_width(int window) { return std::clamp(window / 3, kMinSide, kMaxSide); }
+
 #ifndef __ANDROID__
 int android_front() { return 0; }  // only phones have a front to come to
 #endif
@@ -263,6 +268,12 @@ void MainWindow::lock_now() {
   clear_copied_secret();
   state_.lock();
   show_stage();
+}
+
+void MainWindow::resize(int X, int Y, int W, int H) {
+  const bool wider = W != w();
+  N_Double_Window::resize(X, Y, W, H);
+  if (split_ && wider) split_->sidebar_width(side_width(W));
 }
 
 int MainWindow::handle(int event) {
@@ -577,7 +588,7 @@ void MainWindow::main_page() {
   }
   open_site_.clear();
   split_ = new N_Split_View(0, 0, w(), h());
-  split_->sidebar_width(360);
+  split_->sidebar_width(side_width(w()));
   root_ = split_;
 
   auto *side = new N_Flex(0, 0, 360, h(), N_Flex::COLUMN);
@@ -598,7 +609,6 @@ void MainWindow::main_page() {
     const std::string name = state_.accounts().at(static_cast<std::size_t>(account->value()));
     slow([this, name] { state_.choose_account(name); return true; }, [this](bool) { show_stage(); });
   });
-  top->fit(button(n_tr("Settings"), [this] { settings_page(); }, RELIEF_STYLE_QUIET));
   top->fit(button(n_tr("Lock"), [this] { lock_now(); }));
   top->end();
   side->fixed(top, kRow);
@@ -619,7 +629,7 @@ void MainWindow::main_page() {
 
   list_ = new N_Data_View(0, 0, 10, 10);
   list_->column(n_tr("Site"));
-  list_->column(n_tr("Login"), 130);
+  list_->column(n_tr("Login"));
   list_->column("", 34, NTK_ALIGN_CENTER);
   list_->model(&rows_);
   N_Accessible::name(list_, n_tr("Sites"));
@@ -629,14 +639,21 @@ void MainWindow::main_page() {
     detail(shown_[static_cast<std::size_t>(r)]);
     split_->show_content(true);
   });
+  list_->activated.connect([this](int r) {
+    if (!busy_ && r >= 0 && r < static_cast<int>(shown_.size())) copy_password(shown_[static_cast<std::size_t>(r)]);
+  });
   if (kOnPhone && !(state_.uses_hardware() && state_.in_hardware())) {  // the overview, which says it, is out of sight here
     auto *off = new Text(n_tr("Secure hardware: off, only the password protects the masters"), RELIEF_TYPE_LABEL, RELIEF_TEXT_DANGER);
     side->fixed(off, off->height_for(w() - 2 * kPagePadding));
   }
-  side->fixed(button(n_tr("Add site"), [this] { add_page(); }, RELIEF_STYLE_PRIMARY), kRow);
+  auto *bottom = row();
+  button(n_tr("Add site"), [this] { add_page(); }, RELIEF_STYLE_PRIMARY);
+  bottom->fit(button(n_tr("Settings"), [this] { settings_page(); }));
+  bottom->end();
+  side->fixed(bottom, kRow);
   side->end();
 
-  content_ = new Page(kPageWidth);
+  content_ = new Page(kPageWidth, Page::Place::Side);
   split_->sidebar(side);
   split_->content(content_);
   split_->end();
@@ -681,7 +698,7 @@ void MainWindow::refresh_list() {
 void MainWindow::content(const std::function<void(Page *)> &build) {
   N_Group::current(nullptr);
   Page *old = content_;
-  content_ = new Page(kPageWidth);
+  content_ = new Page(kPageWidth, Page::Place::Side);
   content_->resize(old->x(), old->y(), old->w(), old->h());
   content_->stack()->begin();
   auto *top = row();
@@ -702,6 +719,7 @@ void MainWindow::content(const std::function<void(Page *)> &build) {
 }
 
 void MainWindow::overview() {
+  list_->deselect_all();  // a click on the site that was open opens it again
   open_site_.clear();
   content([this](Page *) {
     const Records current = state_.vault()->current();
@@ -758,7 +776,11 @@ class HideTimer : public N_Box {
   std::function<void()> run_;
 };
 
-/// A password in dots, with Show and Copy. It is made on another thread.
+std::string copied_text(int s) {
+  return n_trf(n_trn("Copied. The clipboard is cleared in %d second.", "Copied. The clipboard is cleared in %d seconds.", static_cast<unsigned long>(s)), s);
+}
+
+/// A password in dots, with Copy and Show. It is made on another thread.
 class PasswordRow {
  public:
   PasswordRow(AppState &state, const Record &r, std::function<void(const std::string &)> say) {
@@ -769,8 +791,8 @@ class PasswordRow {
     // The widgets own this together: it is wiped with the last of them.
     struct Hidden { std::string value; ~Hidden() { wipe(value); } };
     auto password = std::make_shared<Hidden>();
-    auto *show = new N_Button(0, 0, 10, 10, n_tr("Show"));
     auto *copy = new N_Button(0, 0, 10, 10, n_tr("Copy password"));
+    auto *show = new N_Button(0, 0, 10, 10, n_tr("Show"));
     N_Relief::style(copy, r.current() ? RELIEF_STYLE_PRIMARY : RELIEF_STYLE_KEY);
     show->deactivate();
     copy->deactivate();
@@ -797,7 +819,7 @@ class PasswordRow {
     copy->on([=, &state] {
       const int s = std::max(1, state.int_setting("clip_seconds", 30));
       copy_secret(password->value, s);
-      say(n_trf(n_trn("Copied. The clipboard is cleared in %d second.", "Copied. The clipboard is cleared in %d seconds.", static_cast<unsigned long>(s)), s));
+      say(copied_text(s));
     });
     const auto mode = Mode::parse(r.mode);
     if (!mode) {
@@ -817,13 +839,30 @@ class PasswordRow {
 
 }  // namespace
 
+/// Without opening the site: a double click in the list, or Enter.
+void MainWindow::copy_password(const Record &r) {
+  const auto mode = Mode::parse(r.mode);
+  if (!mode) return;
+  slow([this, r, mode = *mode] { return make_password(state_.master(), state_.words(), r.site, r.user, r.version, mode); }, [this](std::string p) {
+    const int s = std::max(1, state_.int_setting("clip_seconds", 30));
+    copy_secret(p, s);
+    wipe(p);
+    say(copied_text(s));
+  });
+}
+
 void MainWindow::detail(const Record &r) {
   open_site_ = r.site + "\n" + r.user;
   content([this, r](Page *page) {
+    auto *head = row();
     new Text(r.site, RELIEF_TYPE_2XL);
-    if (!r.user.empty()) {
-      new Text(r.user, RELIEF_TYPE_BODY, RELIEF_TEXT_SECONDARY);
-    }
+    head->fit(button(state_.favorite(r) ? n_tr("Remove from favorites") : n_tr("Add to favorites"), [this, r] {
+      changed([&] { state_.toggle_option(Vault::favorite_id(r)); });
+      refresh_list();
+      detail(r);
+    }));
+    head->end();
+    if (!r.user.empty()) new Text(r.user, RELIEF_TYPE_BODY, RELIEF_TEXT_SECONDARY);
     auto *card = new Stack(true);
     new Text(n_trf(n_tr("Version %d, %s, since %s"), r.version, mode_text(r.mode).c_str(), r.since.c_str()), RELIEF_TYPE_LABEL, RELIEF_TEXT_SECONDARY);
     const PasswordRow password(state_, r, [this](const std::string &t) { say(t); });
@@ -855,21 +894,6 @@ void MainWindow::detail(const Record &r) {
       }
       breaches->end();
     }
-
-    auto *actions = row();
-    button(state_.favorite(r) ? n_tr("Remove from favorites") : n_tr("Add to favorites"), [this, r] {
-      changed([&] { state_.toggle_option(Vault::favorite_id(r)); });
-      refresh_list();
-      detail(r);
-    });
-    button(n_tr("Remove site"), [this, r] {
-      if (!ask(n_trf(n_tr("Remove %s and its history? The password doesn't change: you can add the site again."), r.label().c_str()), n_tr("Remove"))) return;
-      if (state_.stage() != AppState::Stage::Open) return;  // locked meanwhile
-      changed([&] { state_.vault()->remove_site(r); });
-      refresh_list();
-      overview();
-    }, RELIEF_STYLE_DANGER);
-    actions->end();
 
     auto *change = new Stack(true);
     new Text(n_tr("Change the password"), RELIEF_TYPE_LG);
@@ -917,6 +941,15 @@ void MainWindow::detail(const Record &r) {
       line->end();
       page->stack()->insert(*line, box);  // the opened version goes below its line
     }
+
+    // Last, far from what is used every day.
+    button(n_tr("Remove site"), [this, r] {
+      if (!ask(n_trf(n_tr("Remove %s and its history? The password doesn't change: you can add the site again."), r.label().c_str()), n_tr("Remove"))) return;
+      if (state_.stage() != AppState::Stage::Open) return;  // locked meanwhile
+      changed([&] { state_.vault()->remove_site(r); });
+      refresh_list();
+      overview();
+    }, RELIEF_STYLE_DANGER);
   });
 }
 
@@ -946,6 +979,7 @@ void MainWindow::check_leak(const Record &r, Text *answer) {
 }
 
 void MainWindow::add_page() {
+  list_->deselect_all();
   if (!split_ || busy_) return;
   open_site_.clear();
   content([this](Page *page) {
@@ -1031,6 +1065,7 @@ void MainWindow::confirm(const std::string &why, std::function<void()> then) {
 }
 
 void MainWindow::settings_page() {
+  list_->deselect_all();
   if (!split_ || busy_) return;
   open_site_.clear();
   content([this](Page *page) {
