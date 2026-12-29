@@ -152,6 +152,22 @@ TEST(vault_damage) {
   CHECK_EQ(text(read_file(file).value()), "garbage");
 }
 
+TEST(files_are_created_without_hard_links) {
+  const TempDir dir;
+  const fs::path from = dir.path / "new.tmp", to = dir.path / "vault";
+  write_file(from, view("one"));
+  publish_without_link(from, to);
+  CHECK_EQ(text(read_file(to).value()), "one");
+  CHECK(!fs::exists(from));
+  write_file(from, view("two"));
+  CHECK_THROWS(std::system_error, publish_without_link(from, to));
+  CHECK_EQ(text(read_file(to).value()), "one");
+  fs::remove(from);
+  fs::remove(to);
+  CHECK_THROWS(std::system_error, publish_without_link(from, to));
+  CHECK(!fs::exists(to));  // no empty file stays behind
+}
+
 TEST(directories_are_private) {
 #ifndef _WIN32
   const TempDir dir;

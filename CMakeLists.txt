@@ -69,7 +69,7 @@ target_link_libraries(nexopass-tests PRIVATE nexopass-core)
 file(STRINGS tests/java-lowercase.sha256 JAVA_LOWERCASE LIMIT_COUNT 1)
 target_compile_definitions(nexopass-tests PRIVATE NEXOPASS_RESOURCES="${NEXOPASS_TEST_RESOURCES}" JAVA_LOWERCASE_SHA256="${JAVA_LOWERCASE}")
 # In groups, so that ctest -j runs the slow Argon2 tests side by side.
-set(TEST_GROUPS passwords_ modes site_ lowercase_ master_ openpgp_ vault_two_ vault_damage directories_ merge_ options breaches breach_answers_
+set(TEST_GROUPS passwords_ modes site_ lowercase_ master_ openpgp_ vault_two_ vault_damage files_ directories_ merge_ options breaches breach_answers_
     keyring_password keyring_two_ keyring_is_ keyring_moves_ old_pin old_phone keyring_damage_
     state_first_ state_recovers_ state_old_ state_names_ state_single_ idle_)
 add_test(NAME every_test_has_a_group COMMAND nexopass-tests --groups ${TEST_GROUPS} tpm_)

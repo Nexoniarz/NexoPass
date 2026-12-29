@@ -93,8 +93,9 @@ void publish(const fs::path &from, const fs::path &to, bool replace) {
   if (replace) {
     if (rename(from.c_str(), to.c_str()) != 0) fail("Could not save a file");
   } else {
-    if (link(from.c_str(), to.c_str()) != 0) fail("Could not save a file");
-    unlink(from.c_str());
+    if (link(from.c_str(), to.c_str()) == 0) unlink(from.c_str());
+    else if (errno == EEXIST) fail("Could not save a file");
+    else publish_without_link(from, to);
   }
   sync_dir(to.parent_path());
 }
@@ -144,6 +145,23 @@ std::optional<Bytes> read_file(const fs::path &path) {
   std::fclose(f);
   if (bad) throw std::runtime_error("Could not read a file");
   return out;
+}
+
+void publish_without_link(const fs::path &from, const fs::path &to) {
+#ifdef _WIN32
+  publish(from, to, false);
+#else
+  // The empty file takes the name, or fails if it is taken; then the data replaces it at once.
+  const int fd = open(to.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, kPrivateFile);
+  if (fd < 0) fail("Could not save a file");
+  close(fd);
+  if (rename(from.c_str(), to.c_str()) != 0) {
+    const int error = errno;
+    unlink(to.c_str());
+    errno = error;
+    fail("Could not save a file");
+  }
+#endif
 }
 
 void write_file(const fs::path &path, View data) { save(path, data, true); }
